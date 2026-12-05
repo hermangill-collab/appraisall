@@ -92,7 +92,8 @@
       if (!el) { miss.push(o); continue; }
       try {
         if (o.t === 'text') {
-          const old = getText(el).trim(); if (old === o.v || (o.alts || []).includes(old)) { same.push(o); continue; }
+          const old = getText(el).trim(), over = el.scrollWidth > el.clientWidth + 1;
+          if ((old === o.v || (o.alts || []).includes(old)) && !(over && (o.alts || []).length && old !== o.alts[o.alts.length - 1])) { same.push(o); continue; }
           if (o.mode === 'ifEmpty' && old) { kept.push(o); continue; }
           setText(el, o.v); let used = o.v;
           /* too long for the box: use the shorter wording the phone sent */

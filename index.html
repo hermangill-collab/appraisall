@@ -1353,6 +1353,7 @@ function skBody(o) {
     sym += `<g transform="translate(${it.x} ${it.y}) rotate(${it.rot || 0}) translate(${-w / 2} ${-h / 2})"><rect width="${w}" height="${h}" fill="#fff" stroke="#0b0c0d" stroke-width="1.5" vector-effect="non-scaling-stroke"/><path d="${tr}" stroke="#5c6268" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="M${ax} ${r2(h - 1)}V1.2M${r2(ax - aw)} 2.2L${ax} 1.2 ${r2(ax + aw)} 2.2" fill="none" stroke="#0b0c0d" stroke-width="1.5" vector-effect="non-scaling-stroke"/></g>`;
   }
   if (!o.exp && skTool === 'draw' && !skPick) { const c = skCursor(), a = skOpen(); if (c && !(a && a.walls.length)) front += `<g stroke="#e0306f" stroke-width="2" vector-effect="non-scaling-stroke"><line x1="${c[0] - 14 * k}" y1="${c[1]}" x2="${c[0] + 14 * k}" y2="${c[1]}" vector-effect="non-scaling-stroke"/><line x1="${c[0]}" y1="${c[1] - 14 * k}" x2="${c[0]}" y2="${c[1] + 14 * k}" vector-effect="non-scaling-stroke"/></g><circle cx="${c[0]}" cy="${c[1]}" r="${6 * k}" fill="none" stroke="#e0306f" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`; }
+  if (!o.exp && skTool === 'draw' && skCursor()) for (const dd of ['U', 'D', 'L', 'R']) { const q = skNextPoint(dd, true); if (q) front += `<circle cx="${q[0]}" cy="${q[1]}" r="${4 * k}" fill="#fff" stroke="#e0306f" stroke-width="1.5" vector-effect="non-scaling-stroke" opacity=".85"/>`; }
   if (!o.exp && skTool === 'draw' && skPick) { const c = skCursor(); if (c) front += `<g stroke="#e0306f" stroke-width="1" stroke-dasharray="5 6" opacity=".7" vector-effect="non-scaling-stroke"><line x1="${c[0] - 4000 * k}" y1="${c[1]}" x2="${c[0] + 4000 * k}" y2="${c[1]}" vector-effect="non-scaling-stroke"/><line x1="${c[0]}" y1="${c[1] - 4000 * k}" x2="${c[0]}" y2="${c[1] + 4000 * k}" vector-effect="non-scaling-stroke"/></g><g stroke="#e0306f" stroke-width="2.5" vector-effect="non-scaling-stroke"><line x1="${c[0] - 14 * k}" y1="${c[1]}" x2="${c[0] + 14 * k}" y2="${c[1]}" vector-effect="non-scaling-stroke"/><line x1="${c[0]}" y1="${c[1] - 14 * k}" x2="${c[0]}" y2="${c[1] + 14 * k}" vector-effect="non-scaling-stroke"/></g><circle cx="${c[0]}" cy="${c[1]}" r="${6 * k}" fill="#fff" stroke="#e0306f" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`; }
   if (!o.exp && skTool === 'draw' && skPDir && !skPick) { const st = skCursor(); if (st) { const L = parseLen(skBuf), n = L > 0 ? L : skLock ? 4000 * k : 3, g = DANG[skPDir] * Math.PI / 180, e2 = [st[0] + Math.cos(g) * n, st[1] + Math.sin(g) * n]; front += `<line x1="${st[0]}" y1="${st[1]}" x2="${e2[0]}" y2="${e2[1]}" stroke="#e0306f" stroke-width="3" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/>`; } }
   for (const it of S.items) if (it.type === 'sym' && SYM[it.name] && it.level === o.level && (it.bld || 'b1') === o.bld) sym += symDraw(it);
@@ -1523,16 +1524,23 @@ function skStartHere() {
   const b = skOpen() || skNew(); b.start = {x: c[0], y: c[1]}; delete b.fresh;
 }
 function skSetCur(pt) { skCurPt = [r2(pt[0]), r2(pt[1])]; const a = skOpen(); if (a && (a.fresh || !a.walls.length)) a.start = {x: skCurPt[0], y: skCurPt[1]}; }
-/* the next point that way: the nearest corner or wall straight along the arrow (so it stops on a wall even where there is no corner), else the nearest corner roughly that way */
+/* the next point that way, like TOTAL's pop points: the nearest place along the arrow that is a corner, a wall, or lines up with any corner
+   on the drawing (same x or same y), so squared houses go corner to corner without typing lengths. Without exact, falls back to the
+   nearest corner roughly that way. */
 function skNextPoint(d, exact) {
-  const S = sk(), c = skCursor() || [0, 0], g = DANG[d] * Math.PI / 180, v = [Math.cos(g), Math.sin(g)], X = (p, q) => p[0] * q[1] - p[1] * q[0];
-  let hit = null, ht = Infinity, best = null, bs = Infinity;
+  const S = sk(), c = skCursor() || [0, 0], g = DANG[d] * Math.PI / 180, v = [Math.abs(Math.cos(g)) < 1e-9 ? 0 : Math.cos(g), Math.abs(Math.sin(g)) < 1e-9 ? 0 : Math.sin(g)], X = (p, q) => p[0] * q[1] - p[1] * q[0];
+  let ht = Infinity, best = null, bs = Infinity; const T = t => { if (t > 0.05 && t < ht) ht = t; };
   for (const sh of S.shapes) if (onFloor(sh)) {
     const p = skPts(sh);
-    for (const q of p) { const dx = q[0] - c[0], dy = q[1] - c[1], al = dx * v[0] + dy * v[1], pp = Math.abs(dx * v[1] - dy * v[0]); if (al <= 0.05) continue; if (pp < 0.05 && al < ht) { ht = al; hit = q; } if (Math.atan2(pp, al) <= Math.PI / 6) { const sc = al + 2 * pp; if (sc < bs) { bs = sc; best = q; } } }
-    for (let i = 0; i + 1 < p.length; i++) { const a = p[i], e = [p[i + 1][0] - a[0], p[i + 1][1] - a[1]], den = X(v, e); if (Math.abs(den) < 1e-9) continue; const ac = [a[0] - c[0], a[1] - c[1]], t = X(ac, e) / den, u = X(ac, v) / den; if (t > 0.05 && u >= -1e-6 && u <= 1 + 1e-6 && t < ht) { ht = t; hit = [c[0] + v[0] * t, c[1] + v[1] * t]; } }
+    for (const q of p) {
+      const dx = q[0] - c[0], dy = q[1] - c[1], al = dx * v[0] + dy * v[1], pp = Math.abs(dx * v[1] - dy * v[0]);
+      if (v[0]) T(dx / v[0]); if (v[1]) T(dy / v[1]);
+      if (al > 0.05 && Math.atan2(pp, al) <= Math.PI / 6) { const sc = al + 2 * pp; if (sc < bs) { bs = sc; best = q; } }
+    }
+    for (let i = 0; i + 1 < p.length; i++) { const a = p[i], e = [p[i + 1][0] - a[0], p[i + 1][1] - a[1]], den = X(v, e); if (Math.abs(den) < 1e-9) continue; const ac = [a[0] - c[0], a[1] - c[1]], t = X(ac, e) / den, u = X(ac, v) / den; if (u >= -1e-6 && u <= 1 + 1e-6) T(t); }
   }
-  return hit || (exact ? null : best);
+  if (ht < Infinity) return [r2(c[0] + v[0] * ht), r2(c[1] + v[1] * ht)];
+  return exact ? null : best;
 }
 /* slide wall i of an area out (+) or in (-) by dist feet; the walls on each side follow, so a closed area stays closed */
 /* move one area by (dx, dy) feet; room labels and symbols inside it go along, other areas stay where they are */
@@ -1643,7 +1651,7 @@ function skDir(d) {
     if (!skCurPt) { const c0 = skCursor(); if (!c0) return toast('Tap where to start first'); skCurPt = [r2(c0[0]), r2(c0[1])]; }
     skPDir = d; const n = parseLen(skBuf), g = DANG[d] * Math.PI / 180;
     if (n > 0 && !/[×∠↱↰]/.test(skBuf)) { skBuf = ''; skStartHere(); skPDir = d; skBuf = String(n); return skEnter(); }
-    const q = skNextPoint(d) || [skCurPt[0] + Math.cos(g), skCurPt[1] + Math.sin(g)]; return skJump(q);
+    const q = skNextPoint(d, true) || [skCurPt[0] + Math.cos(g), skCurPt[1] + Math.sin(g)]; return skJump(q);
   }
   /* like TOTAL: a typed length then an arrow draws that wall right away (no Enter); with Move on it moves the point that far */
   if (parseLen(skBuf) > 0 && !/[×∠↱↰]/.test(skBuf)) { skLock = false; skPDir = d; return skEnter(); }

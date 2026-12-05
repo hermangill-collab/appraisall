@@ -155,6 +155,17 @@ footer #next{background:var(--em);border-color:var(--em);color:var(--on-em);flex
   #skBox>.sk-disp{margin-top:0}
 }
 </style>
+<style>
+/* every section is always on screen: a 5 x 2 grid on the phone, a side column when unfolded sideways; no Back/Next bar */
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;overflow:visible;margin:10px 0 0;padding:0;scroll-snap-type:none}
+.tab{padding:8px 2px;font-size:13px;border-radius:10px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tab .dot{top:3px;right:3px}
+#foot{display:none!important}
+body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+.toast{bottom:calc(20px + env(safe-area-inset-bottom))!important}
+@media (min-width:600px) and (min-height:560px){.tab{font-size:15px;padding:9px 4px}}
+@media (min-width:860px) and (min-height:560px){.tabs{display:flex}.tab{text-align:left;padding:12px 14px;font-size:16px}}
+</style>
 <footer id="foot" hidden><button id="prev">Back</button><button id="next">Next</button></footer>
 <div class="toast" id="toast" hidden></div>
 
@@ -189,7 +200,7 @@ const SECTIONS = [
   {k:'halfBaths', t:'step', label:'Half baths'},
   {k:'basement', t:'chips', label:'Basement', opts:['None','Partial','Full']},
   {k:'bsmtFinish', t:'chips', label:'Basement finish', opts:['Unfinished','Partly finished','Finished'], when:d => d.basement && d.basement !== 'None'}]},
- {id:'gla', name:'GLA', custom:'gla'},
+ {id:'gla', name:'Sketch', custom:'gla'},
  {id:'safety', name:'Safety', fields:[
   {k:'smoke', t:'chips', label:'Smoke detectors', opts:['Yes','No'], req:1},
   {k:'co', t:'chips', label:'CO detectors', opts:['Yes','No'], req:1},

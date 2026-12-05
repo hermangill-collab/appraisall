@@ -398,9 +398,14 @@ const SRC = ['Appraisal Files', 'MLS', 'Assessment and Tax Records', 'Prior Insp
 const STYLE = ['Ranch', '2 Story', 'Split Level', 'Contemporary', 'Traditional', 'Craftsman', 'Bungalow', 'Colonial', 'Spanish', 'Mediterranean', 'Victorian', 'Cottage', 'Tudor', 'Modern', 'Townhouse', 'Other'];
 const FNDM = ['Concrete', 'Concrete Block', 'Brick', 'Stone', 'Wood', 'Other'];
 const EXTW = ['Stucco', 'Wood', 'Vinyl', 'Fiber Cement', 'Brick', 'Stone', 'Aluminum', 'Other'];
-const ROOFM = ['Comp Shingle', 'Tile', 'Metal', 'Built-up/Flat', 'Wood Shake', 'Slate', 'Other'];
+/* California roof coverings, most common first (Herman's list). Values already saved under the older short names still show. */
+const ROOFCA = ['Comp Shingle', 'Concrete Tiles', 'Wood Shake', 'Cool-Rated Architectural Asphalt Shingles', 'Clay Barrel & Flat Tiles', 'Standing-Seam Metal Roofing', 'Stone-Coated Steel (Tile, Shake, or Shingle profiles)', 'Synthetic (Composite) Shakes & Slate', 'Solar Shingles & Solar Tiles', 'Slate', 'TPO (Thermoplastic Polyolefin) Membrane', 'PVC (Polyvinyl Chloride) Membrane', 'Modified Bitumen (with Cool Reflective Cap Sheet)', 'Spray Polyurethane Foam (SPF) with Silicone/Acrylic Coating', 'Built-Up Roofing (BUR) with Reflective Coating', 'Torch-Down', 'Roll Roofing', 'EPDM Rubber Membrane', 'Wood Shingle', 'Fiber Cement Shake', 'Ceramic Tile', 'Copper'];
+const keepOld = (base, key) => d => { const have = [].concat(((d && d[key]) || {}).m || []); return [...base, ...have.filter(x => x && !base.includes(x))]; };
+/* the UAD 3.6 roof material each one is reported as (the URAR's own list) */
+const ROOF36OF = {'Comp Shingle': 'Composition', 'Concrete Tiles': 'Concrete', 'Wood Shake': 'Wood', 'Cool-Rated Architectural Asphalt Shingles': 'Asphalt', 'Clay Barrel & Flat Tiles': 'Clay', 'Standing-Seam Metal Roofing': 'Metal', 'Stone-Coated Steel (Tile, Shake, or Shingle profiles)': 'Metal', 'Synthetic (Composite) Shakes & Slate': 'Synthetic', 'Solar Shingles & Solar Tiles': 'Solar Shingles', 'Slate': 'Slate', 'TPO (Thermoplastic Polyolefin) Membrane': 'Other (Describe)', 'PVC (Polyvinyl Chloride) Membrane': 'Other (Describe)', 'Modified Bitumen (with Cool Reflective Cap Sheet)': 'Other (Describe)', 'Spray Polyurethane Foam (SPF) with Silicone/Acrylic Coating': 'Other (Describe)', 'Built-Up Roofing (BUR) with Reflective Coating': 'Tar/Gravel', 'Torch-Down': 'Other (Describe)', 'Roll Roofing': 'Asphalt', 'EPDM Rubber Membrane': 'Rubber', 'Wood Shingle': 'Wood', 'Fiber Cement Shake': 'Synthetic', 'Ceramic Tile': 'Ceramic Tile', 'Copper': 'Copper'};
+const ROOFM = [...ROOFCA, 'Other'];
 const GUT = ['Aluminum', 'Galvanized', 'Copper', 'Vinyl', 'None'];
-const WINL = ['Dual Pane Vinyl', 'Dual Pane Aluminum', 'Single Pane Aluminum', 'Wood', 'Fiberglass', 'Other'];
+const WINL = ['Dual Pane Vinyl', 'Dual Pane Aluminum', 'Single Pane Aluminum', 'Aluminum', 'Wood', 'Fiberglass', 'Other'];
 const FLR = ['Hardwood', 'Engineered Wood', 'Laminate', 'Carpet', 'Tile', 'Vinyl', 'Stone', 'Concrete', 'Other'];
 const WALLM = ['Drywall', 'Plaster', 'Paneling', 'Wood', 'Other'];
 const TRIM = ['Wood', 'Painted Wood', 'Stained Wood', 'MDF', 'Other'];
@@ -439,8 +444,8 @@ const CONSTR36 = ['Site Built', 'Manufactured', 'Modular', 'On-Frame Modular', '
 const EXTW36 = ['Stucco', 'Wood', 'Cement Board', 'Vinyl', 'Brick', 'Stone', 'Synthetic Stone', 'Synthetic Stucco', 'Engineered Wood', 'Aluminum', 'Concrete Block', 'Poured Concrete', 'Adobe', 'Asbestos', 'Glass', 'Log', 'Steel', 'Other (Describe)'];
 const FNDM36 = ['Poured Concrete', 'Concrete Block', 'Brick', 'Stone', 'Wood', 'Metal', 'Other (Describe)'];
 const FNDT36 = ['Slab', 'Crawl Space', 'Basement', 'Post and Pier', 'Runner', 'Other (Describe)'];
-const ROOFM36 = ['Composition', 'Asphalt', 'Concrete', 'Clay', 'Ceramic Tile', 'Metal', 'Wood', 'Tar/Gravel', 'Rubber', 'Slate', 'Synthetic', 'Solar Shingles', 'Copper', 'Asbestos', 'Other (Describe)'];
-const WIN36 = ['Dual pane vinyl', 'Dual pane aluminum', 'Single pane aluminum', 'Wood', 'Fiberglass', 'Other'];
+const ROOFM36 = [...ROOFCA, 'Asbestos', 'Other (Describe)'];
+const WIN36 = ['Dual pane vinyl', 'Dual pane aluminum', 'Single pane aluminum', 'Aluminum', 'Wood', 'Fiberglass', 'Other'];
 const HEAT36 = ['Forced Warm Air', 'Baseboard', 'Radiant', 'Radiators', 'Mini Split', 'Fireplace', 'Stove', 'Gravity Air', 'Passive Solar', 'None', 'Other (Describe)'];
 const FUEL36 = ['Natural Gas', 'Electric', 'Propane', 'Oil', 'Solar', 'Wood', 'Geothermal', 'Coal', 'Other (Describe)'];
 const COOL36 = ['Centralized', 'Individual', 'None', 'Other (Describe)'];
@@ -552,7 +557,7 @@ const PROJ_LEG = [
   {k:'projStatus', t:'chips', label:'Status', opts:['Existing', 'Proposed', 'Under Construction']},
   {k:'projYr', t:'text', label:'Year Built', ph:'1985'},
   {k:'pExt', t:'mc', label:'Exterior Walls', opts:EXTW, cond:LC, req:1},
-  {k:'pRoof', t:'mc', label:'Roof Surface', opts:ROOFM, cond:LC, req:1},
+  {k:'pRoof', t:'mc', label:'Roof Surface', opts:keepOld(ROOFM, 'pRoof'), cond:LC, req:1},
   {k:'parkTot', t:'text', label:'Total # Parking', ph:'120'},
   {k:'parkRatio', t:'text', label:'Ratio (spaces/units)', ph:'1.5'},
   {k:'parkTypeP', t:'chips', label:'Parking Type', opts:['Garage', 'Covered', 'Open', 'Mixed', 'Other']},
@@ -607,7 +612,7 @@ const EXT_LEG = [
   {t:'head', label:'Exterior Description — materials/condition'},
   {k:'xFnd', t:'mc', label:'Foundation Walls', opts:FNDM, cond:LC, req:1},
   {k:'xWalls', t:'mc', label:'Exterior Walls', opts:EXTW, cond:LC, req:1},
-  {k:'xRoof', t:'mc', label:'Roof Surface', opts:ROOFM, cond:LC, req:1},
+  {k:'xRoof', t:'mc', label:'Roof Surface', opts:keepOld(ROOFM, 'xRoof'), cond:LC, req:1},
   {k:'xGut', t:'mc', label:'Gutters & Downspouts', opts:GUT, cond:LC},
   {k:'xWin', t:'mc', label:'Window Type', opts:WINL, cond:LC, req:1},
   {k:'storm', t:'chips', label:'Storm Sash/Insulated', opts:['Insulated', 'Storm', 'None']},
@@ -680,7 +685,7 @@ const EXT36 = [
   {k:'crawlObs', t:'chips', label:'Visual Observation of Crawl Space Completed', opts:YN, when:d => (d.fndT || []).includes('Crawl Space') && d.crawlAcc === 'Yes'},
   {k:'xFnd36', t:'mc', label:'Foundation', opts:FNDM36, cond:CS, condLabel:'Condition Status', req:1},
   {k:'roofObs', t:'chips', label:'Roof Observable', opts:['Yes', 'No (Unobservable)'], req:1},
-  {k:'xRoof36', t:'mc', label:'Roof', opts:ROOFM36, cond:CS, condLabel:'Condition Status', req:d => d.roofObs !== 'No (Unobservable)'},
+  {k:'xRoof36', t:'mc', label:'Roof', opts:keepOld(ROOFM36, 'xRoof36'), cond:CS, condLabel:'Condition Status', req:d => d.roofObs !== 'No (Unobservable)'},
   {k:'roofAge', t:'chips', label:'Roof Estimated Age', opts:['Less than 1 year', '1-10 years', '10-20 years', 'More than 20 years']},
   {k:'xWin36', t:'mc', label:'Windows', opts:WIN36, cond:CS, condLabel:'Condition Status', req:1},
   {k:'xOth36', t:'mc', label:'Other (Describe)', opts:['Gutters and Downspouts', 'Exterior Stairs', 'Railings', 'Shutters', 'Other'], cond:CS, condLabel:'Condition Status'},
@@ -2112,9 +2117,9 @@ function finishView() {
 /* ---------- Switch form: answers carry over between UAD 3.6 and the legacy forms (only into empty boxes; the old answers stay, so switching back loses nothing) ---------- */
 const MAPS = {
   ext: [['Stucco', 'Stucco'], ['Wood', 'Wood'], ['Fiber Cement', 'Cement Board'], ['Vinyl', 'Vinyl'], ['Brick', 'Brick'], ['Stone', 'Stone'], ['Aluminum', 'Aluminum'], ['Stone', 'Synthetic Stone'], ['Stucco', 'Synthetic Stucco'], ['Wood', 'Engineered Wood'], ['Other', 'Other (Describe)']],
-  roof: [['Comp Shingle', 'Composition'], ['Tile', 'Concrete'], ['Metal', 'Metal'], ['Built-up/Flat', 'Tar/Gravel'], ['Wood Shake', 'Wood'], ['Slate', 'Slate'], ['Comp Shingle', 'Asphalt'], ['Tile', 'Clay'], ['Tile', 'Ceramic Tile'], ['Built-up/Flat', 'Rubber'], ['Metal', 'Copper'], ['Other', 'Other (Describe)']],
+  roof: [...ROOFCA.map(x => [x, x]), ['Comp Shingle', 'Composition'], ['Tile', 'Concrete'], ['Metal', 'Metal'], ['Built-up/Flat', 'Tar/Gravel'], ['Wood Shake', 'Wood'], ['Slate', 'Slate'], ['Comp Shingle', 'Asphalt'], ['Tile', 'Clay'], ['Tile', 'Ceramic Tile'], ['Built-up/Flat', 'Rubber'], ['Metal', 'Copper'], ['Other', 'Other (Describe)']],
   fnd: [['Concrete', 'Poured Concrete'], ['Concrete Block', 'Concrete Block'], ['Brick', 'Brick'], ['Stone', 'Stone'], ['Wood', 'Wood'], ['Other', 'Other (Describe)']],
-  win: [['Dual Pane Vinyl', 'Dual pane vinyl'], ['Dual Pane Aluminum', 'Dual pane aluminum'], ['Single Pane Aluminum', 'Single pane aluminum'], ['Wood', 'Wood'], ['Fiberglass', 'Fiberglass'], ['Other', 'Other']],
+  win: [['Aluminum', 'Aluminum'], ['Dual Pane Vinyl', 'Dual pane vinyl'], ['Dual Pane Aluminum', 'Dual pane aluminum'], ['Single Pane Aluminum', 'Single pane aluminum'], ['Wood', 'Wood'], ['Fiberglass', 'Fiberglass'], ['Other', 'Other']],
   flr: [['Hardwood', 'Hardwood'], ['Engineered Wood', 'Engineered Wood'], ['Laminate', 'Laminate'], ['Carpet', 'Carpet'], ['Tile', 'Ceramic Tile'], ['Vinyl', 'Vinyl'], ['Concrete', 'Finished Concrete'], ['Stone', 'Marble'], ['Other', 'Other (Describe)']],
   wall: [['Drywall', 'Drywall'], ['Plaster', 'Plaster'], ['Paneling', 'Paneling'], ['Wood', 'Wood'], ['Other', 'Other']],
   cond: [['Good', 'New or Like New'], ['Average', 'Typical Wear and Tear'], ['Fair', 'Damaged and Functional'], ['Poor', 'Damaged and Nonfunctional'], ['Good', 'Typical Wear and Tear']],
@@ -2202,11 +2207,12 @@ function convertForm(d, from, to) {
 /* ---------- what goes into a Titan legacy report (1004 / 2055 UAD field names), for the one-click fill on the computer ---------- */
 const CABBR = {Good: 'Good', Average: 'Avg', Fair: 'Fair', Poor: 'Poor'};
 /* Titan's materials/condition boxes are short: the full wording first, then shorter versions the fill uses if it doesn't fit */
-const MABBR = {'Comp Shingle': 'Comp', 'Dual Pane Vinyl': 'DP Vinyl', 'Dual Pane Aluminum': 'DP Alum', 'Single Pane Aluminum': 'SP Alum', 'Concrete Block': 'Conc Blk', 'Concrete': 'Conc', 'Hardwood': 'Hdwd', 'Engineered Wood': 'Eng Wd', 'Laminate': 'Lam', 'Fiber Cement': 'Fbr Cmt', 'Aluminum': 'Alum', 'Built-up/Flat': 'Flat', 'Wood Shake': 'Shake', 'Painted Wood': 'Ptd Wd', 'Stained Wood': 'Stn Wd', 'Cultured Marble': 'Cult Mrbl', 'Fiberglass': 'Fbrgls', 'Galvanized': 'Galv', 'Drywall': 'Drywl', 'Plaster': 'Plstr', 'Paneling': 'Panel', 'Carpet': 'Cpt', 'Stucco': 'Stuc'};
+const MABBR = {'Concrete Tile': 'Conc Tile', 'Arch Asphalt Shingle': 'Arch Comp', 'Standing Seam Metal': 'Std Seam Mtl', 'Stone-Coated Steel': 'Stone Steel', 'Synthetic Shake/Slate': 'Synth Shake', 'Solar Shingle/Tile': 'Solar', 'TPO Membrane': 'TPO', 'PVC Membrane': 'PVC', 'Modified Bitumen': 'Mod Bit', 'SPF Foam': 'SPF', 'Built-Up (BUR)': 'BUR', 'Comp Shingle': 'Comp', 'Dual Pane Vinyl': 'DP Vinyl', 'Dual Pane Aluminum': 'DP Alum', 'Single Pane Aluminum': 'SP Alum', 'Concrete Block': 'Conc Blk', 'Concrete': 'Conc', 'Hardwood': 'Hdwd', 'Engineered Wood': 'Eng Wd', 'Laminate': 'Lam', 'Fiber Cement': 'Fbr Cmt', 'Aluminum': 'Alum', 'Built-up/Flat': 'Flat', 'Wood Shake': 'Shake', 'Painted Wood': 'Ptd Wd', 'Stained Wood': 'Stn Wd', 'Cultured Marble': 'Cult Mrbl', 'Fiberglass': 'Fbrgls', 'Galvanized': 'Galv', 'Drywall': 'Drywl', 'Plaster': 'Plstr', 'Paneling': 'Panel', 'Carpet': 'Cpt', 'Stucco': 'Stuc'};
 const CSHORT = {Good: 'Gd', Avg: 'Avg', Fair: 'Fr', Poor: 'Pr'};
+const MFORM = {'Concrete Tiles': 'Concrete Tile', 'Cool-Rated Architectural Asphalt Shingles': 'Arch Asphalt Shingle', 'Clay Barrel & Flat Tiles': 'Clay Tile', 'Standing-Seam Metal Roofing': 'Standing Seam Metal', 'Stone-Coated Steel (Tile, Shake, or Shingle profiles)': 'Stone-Coated Steel', 'Synthetic (Composite) Shakes & Slate': 'Synthetic Shake/Slate', 'Solar Shingles & Solar Tiles': 'Solar Shingle/Tile', 'TPO (Thermoplastic Polyolefin) Membrane': 'TPO Membrane', 'PVC (Polyvinyl Chloride) Membrane': 'PVC Membrane', 'Modified Bitumen (with Cool Reflective Cap Sheet)': 'Modified Bitumen', 'Spray Polyurethane Foam (SPF) with Silicone/Acrylic Coating': 'SPF Foam', 'Built-Up Roofing (BUR) with Reflective Coating': 'Built-Up (BUR)', 'EPDM Rubber Membrane': 'EPDM Rubber'};
 function mcVariants(o) {
   if (!o || empty(o.m)) return [];
-  const ms = [].concat(o.m).filter(m => !/^None/.test(m)), cs = ms.map(m => CABBR[(o.e && o.e[m] && o.e[m].c) || ''] || ''), uc = uniq(cs);
+  const ms0 = [].concat(o.m).filter(m => !/^None/.test(m)), cs = ms0.map(m => CABBR[(o.e && o.e[m] && o.e[m].c) || ''] || ''), uc = uniq(cs), ms = ms0.map(m => MFORM[m] || m);
   if (!ms.length) return [[].concat(o.m).join('/')];
   if (uc.every(c => !c)) return uniq([ms.join('/'), ms.map(m => MABBR[m] || m).join('/')]);
   const v1 = uc.length === 1 ? ms.join('/') + '/' + uc[0] : ms.map((m, i) => m + (cs[i] ? '/' + cs[i] : '')).join(', ');
@@ -2612,12 +2618,13 @@ function skWallTxt(sh) {
   return out.join(', ');
 }
 function formFields(d) {
-  const fmt = v => Array.isArray(v) ? v.join(', ') : typeof v === 'object' && v ? (v.m ? (Array.isArray(v.m) ? v.m.join(', ') : v.m) : '') + (v.c ? ' / ' + v.c : '') : String(v);
+  const u36 = is36(d), tag = x => u36 && ROOF36OF[x] && ROOF36OF[x] !== x ? x + ' (URAR: ' + ROOF36OF[x] + (ROOF36OF[x] === 'Other (Describe)' ? ' – ' + x.replace(/ \(.*$/, '') : '') + ')' : x;
+  const fmt = (v, k) => { const t = x => /Roof36/.test(k || '') ? tag(x) : x; return Array.isArray(v) ? v.map(t).join(', ') : typeof v === 'object' && v ? (v.m ? (Array.isArray(v.m) ? v.m.map(t).join(', ') : t(v.m)) : '') + (v.c ? ' / ' + v.c : '') : String(v); };
   const out = [];
   for (const s of secs(d)) {
     if (!s.fields || s.id === 'job') continue;
     const rows = []; let head = null;
-    for (const l of leaves(s, d)) { if (l.head) { head = l.head; continue; } const v = getP(d, l.k); if (empty(v)) continue; if (head) { rows.push({head}); head = null; } rows.push({label: l.label, path: l.k, value: v, text: fmt(v)}); }
+    for (const l of leaves(s, d)) { if (l.head) { head = l.head; continue; } const v = getP(d, l.k); if (empty(v)) continue; if (head) { rows.push({head}); head = null; } rows.push({label: l.label, path: l.k, value: v, text: fmt(v, l.k)}); }
     if (rows.length) out.push({section: s.name, rows});
   }
   return out;

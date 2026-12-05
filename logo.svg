@@ -1,21 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <radialGradient id="bg" cx=".5" cy=".38" r=".75"><stop offset="0" stop-color="#2b2e32"/><stop offset=".6" stop-color="#121315"/><stop offset="1" stop-color="#050506"/></radialGradient>
-    <linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".28" stop-color="#d4d8dc"/><stop offset=".5" stop-color="#8b9299"/><stop offset=".62" stop-color="#eef0f2"/><stop offset="1" stop-color="#9aa1a8"/></linearGradient>
-    <linearGradient id="ag2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7f8f9"/><stop offset=".45" stop-color="#a7adb3"/><stop offset=".7" stop-color="#e3e6e9"/><stop offset="1" stop-color="#7f868d"/></linearGradient>
-    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#000" flood-opacity=".6"/></filter>
+    <radialGradient id="bg" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="#2a2d31"/><stop offset=".65" stop-color="#0e0f11"/><stop offset="1" stop-color="#030304"/></radialGradient>
+    <linearGradient id="hex" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c3035"/><stop offset="1" stop-color="#0a0b0c"/></linearGradient>
+    <linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#d6dadd"/><stop offset=".52" stop-color="#8a9198"/><stop offset=".64" stop-color="#eef0f2"/><stop offset="1" stop-color="#9da4ab"/></linearGradient>
+    <linearGradient id="ag2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f8f9fa"/><stop offset=".45" stop-color="#a6acb2"/><stop offset=".7" stop-color="#e5e8ea"/><stop offset="1" stop-color="#7c838a"/></linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="7" stdDeviation="8" flood-color="#000" flood-opacity=".65"/></filter>
   </defs>
   <rect width="512" height="512" fill="url(#bg)"/>
   <g filter="url(#sh)">
-    <!-- scope ring with measurement ticks -->
-    <circle cx="256" cy="256" r="156" fill="none" stroke="url(#ag2)" stroke-width="20"/>
-    <circle cx="256" cy="256" r="128" fill="none" stroke="#c3c8cd" stroke-opacity=".35" stroke-width="3" stroke-dasharray="3 17"/>
-    <path d="M256 66 V118 M256 394 V446 M66 256 H118 M394 256 H446" stroke="url(#ag2)" stroke-width="16" stroke-linecap="round"/>
+    <path d="M256 44 L440 150 L440 362 L256 468 L72 362 L72 150 Z" fill="url(#hex)" stroke="url(#ag2)" stroke-width="16" stroke-linejoin="round"/>
+    <path d="M256 74 L414 165 L414 347 L256 438 L98 347 L98 165 Z" fill="none" stroke="#c6cbd0" stroke-opacity=".45" stroke-width="3" stroke-linejoin="round"/>
     <!-- house -->
-    <path d="M168 266 L256 186 L344 266" fill="none" stroke="url(#ag)" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M190 252 V334 Q190 344 200 344 H312 Q322 344 322 334 V252" fill="none" stroke="url(#ag)" stroke-width="22" stroke-linejoin="round"/>
-    <!-- window: four panes -->
-    <rect x="232" y="268" width="48" height="48" rx="6" fill="url(#ag)"/>
-    <path d="M256 268 V316 M232 292 H280" stroke="#15171a" stroke-width="5"/>
+    <path d="M170 228 L256 150 L342 228" fill="none" stroke="url(#ag)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="300" y="160" width="20" height="44" rx="3" fill="url(#ag)"/>
+    <path d="M192 214 V284 Q192 294 202 294 H310 Q320 294 320 284 V214" fill="none" stroke="url(#ag)" stroke-width="20" stroke-linejoin="round"/>
+    <rect x="234" y="226" width="44" height="44" rx="5" fill="url(#ag)"/>
+    <path d="M256 226 V270 M234 248 H278" stroke="#16181b" stroke-width="5"/>
+    <!-- name plate -->
+    <rect x="112" y="318" width="288" height="58" rx="10" fill="url(#ag2)"/>
+    <rect x="112" y="318" width="288" height="58" rx="10" fill="none" stroke="#ffffff" stroke-opacity=".7" stroke-width="2"/>
+    <text x="256" y="348" text-anchor="middle" dominant-baseline="central" font-family="Inter, Helvetica, Arial, sans-serif" font-size="39" letter-spacing="1.5" fill="#0c0d0f"><tspan font-weight="700">APPRAIS</tspan><tspan font-weight="900">ALL</tspan></text>
   </g>
 </svg>

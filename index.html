@@ -861,6 +861,7 @@ async function showList() {
     (list.length ? list.map(c => `<div class="lirow"><button class="li" data-id="${esc(c.id)}"><div><b>${esc(c.d.address || 'No address yet')}</b><small>${esc([c.d.city, c.d.inspDate, c.d.form].filter(Boolean).join(' · '))}</small></div><span class="pill ${c.status === 'Complete' ? 'done' : ''}">${esc(c.status)}</span></button><button class="lidel" data-del="${esc(c.id)}" aria-label="Delete ${esc(c.d.address || 'inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join('')
       : `<div class="empty">No inspections yet. Everything you enter stays on this phone, even with no signal, until you send it.</div>`);
   $('#new').onclick = async () => { cur = blank(); await tx('insp', 'readwrite', s => s.put(cur)); openInsp(cur.id); };
+  if (showList.after) setTimeout(showList.after, 0);
   for (const b of document.querySelectorAll('.li')) b.onclick = () => openInsp(b.dataset.id);
   for (const b of document.querySelectorAll('.lidel')) b.onclick = async () => {
     if (b.dataset.sure !== '1') { for (const o of document.querySelectorAll('.lidel.sure')) { o.dataset.sure = ''; o.classList.remove('sure'); o.innerHTML = b.innerHTML; } b.dataset.sure = '1'; b.classList.add('sure'); b.dataset.icon = b.innerHTML; b.textContent = 'Delete?'; clearTimeout(b.t); b.t = setTimeout(() => { b.dataset.sure = ''; b.classList.remove('sure'); b.innerHTML = b.dataset.icon; }, 4000); return; }
@@ -1034,7 +1035,18 @@ const setHH = () => { const h = document.querySelector('header'); if (h) documen
 let rzT; addEventListener('resize', () => { setHH(); clearTimeout(rzT); rzT = setTimeout(() => { setHH(); if ($('#skCan')) skCanvas(); }, 120); if ($('#skCan')) skCanvas(); });
 if (window.visualViewport) visualViewport.addEventListener('resize', () => { if ($('#skCan')) skCanvas(); });
 setHH();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  /* new versions switch in by themselves: right away on the inspection list, otherwise the next time you go back to the list */
+  let pend = false, done = false, had = !!navigator.serviceWorker.controller; const reloadSoon = () => { if (!had) { had = true; return; } if (done) return; if (cur) { pend = true; return; } done = true; location.reload(); };
+  showList.after = () => { if (pend) reloadSoon(); };
+  navigator.serviceWorker.addEventListener('controllerchange', reloadSoon);
+  navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(reg => {
+    const go = w => w && w.postMessage('skipWaiting');
+    if (reg.waiting) go(reg.waiting);
+    reg.addEventListener('updatefound', () => { const w = reg.installing; if (w) w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) go(w); }); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+}
 }
 </script>
 </body>

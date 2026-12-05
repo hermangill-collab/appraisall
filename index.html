@@ -88,7 +88,7 @@ textarea{min-height:140px;resize:vertical}
 .shot{position:relative;border:2px dashed var(--line);border-radius:16px;min-height:120px;padding:10px;background:var(--card);display:flex;flex-direction:column;gap:6px}
 .shot.has{border-style:solid;border-color:var(--em)}
 .shot.miss{border-color:#e98aa3;background:var(--pink)}
-.shot b{font-size:15px}
+.phh{margin:20px 0 8px;font-size:17px}.shot b{font-size:15px}.shot small{color:var(--mut);font-size:12px;line-height:1.25;margin-top:-4px}
 .thumbs{display:flex;gap:6px;flex-wrap:wrap}
 .thumbs span{position:relative}
 .thumbs img{width:56px;height:56px;object-fit:cover;border-radius:10px;display:block}
@@ -148,6 +148,7 @@ const SECTIONS = [
   {k:'city', t:'text', label:'City, ZIP', ph:'Oakland 94610'},
   {k:'inspDate', t:'date', label:'Inspection date', req:1},
   {k:'form', t:'chips', label:'Form', opts:['UAD 3.6','1004','1073','1025','2055','2090','1007']},
+  {k:'ptype', t:'chips', label:'Property type', opts:['Detached','Attached','Condo','2-4 units','Manufactured'], req:1},
   {k:'software', t:'chips', label:'Finish in', opts:['Titan','apprAIz']},
   {k:'purpose', t:'chips', label:'Assignment', opts:['Purchase','Refinance','Other']},
   {k:'loan', t:'chips', label:'Loan', opts:['Conventional','FHA','VA','Other']}]},
@@ -194,16 +195,65 @@ const SECTIONS = [
   {k:'notes', t:'area', label:'Notes', ph:'Tap the mic on your keyboard to dictate'}]},
  {id:'finish', name:'Finish', custom:'finish'}
 ];
-const SHOTS = d => {
-  const s = ['Front', 'Rear', 'Street', 'Kitchen', 'Living room'];
-  const fb = Math.max(1, d.fullBaths || 1) + (d.halfBaths || 0);
-  for (let i = 1; i <= fb; i++) s.push('Bath ' + i);
-  for (let i = 1; i <= Math.max(1, d.beds || 1); i++) s.push('Bedroom ' + i);
-  s.push('Smoke detector', 'CO detector', 'Water heater');
-  return s;
-};
-const REQ_SHOTS = ['Front', 'Rear', 'Street', 'Kitchen', 'Bath 1', 'Smoke detector', 'CO detector', 'Water heater'];
-const OPTIONAL_SHOTS = ['Garage', 'Attic', 'Damage', 'Other'];
+/* photo boxes: key, Titan caption, apprAIz (UAD 3.6) photo type and section, required. Built from the room counts, the Exterior answers and the room labels on the sketch, in Herman's photo order */
+const PSEC = {ext: 'Dwelling Exterior', int: 'Unit Interior', veh: 'Vehicle Storage', amen: 'Subject Property Amenities', dis: 'Disaster Mitigation', sup: 'Supplemental Information', grn: 'Energy Efficient and Green Features'};
+const PH_SKIP = new Set(['closet', 'hall', 'stairs', 'up', 'down', 'open to below']);
+const PH_KNOWN = new Set(['living', 'family', 'dining', 'kitchen', 'nook', 'bedroom', 'primary bed', 'bath', 'half bath', 'laundry', 'office', 'den', 'bonus', 'foyer', 'utility', 'storage', 'garage', 'porch', 'deck', 'patio', 'balcony', 'adu']);
+function SHOTS(c) {
+  const d = c.d, S = c.sketch || {}, sh = (S.shapes || []).filter(x => x.walls.length), kinds = new Set(sh.map(x => x.kind)), ex = d.extras || [];
+  const L = [...(S.labels || []).map(x => x.t), ...sh.filter(x => x.kind === 'Room' && x.name).map(x => x.name.trim())];
+  const cnt = t => L.filter(x => x.toLowerCase() === t.toLowerCase()).length;
+  const out = [], add = (k, t, a, sec, req) => { if (!out.some(o => o.k === k)) out.push({k, t, a, s: sec, req: !!req}); };
+  const st = (d.address || '').replace(/^\s*[\d-]+[A-Za-z]?\s+/, '').trim();
+  add('Front', 'Subject Front', 'Dwelling Front', 'Dwelling Exterior + Subject Property Photo', 1);
+  add('Rear', 'Subject Rear', 'Dwelling Rear', PSEC.ext, 1);
+  /* all four sides unless attached or a condo */
+  const attached = ['Attached', 'Condo'].includes(d.ptype) || /1073|2090/.test(d.form || '');
+  if (!attached) { add('Left side', 'LEFT SIDE', 'Dwelling Side - Left', PSEC.ext, 1); add('Right side', 'RIGHT SIDE', 'Dwelling Side - Right', PSEC.ext, 1); }
+  /* street both ways */
+  add('Street', 'Subject Street', 'Street Scene' + (st ? ' - ' + st : ''), 'Site: Property Access (Street Scene)', 1);
+  add('Street 2', 'STREET SCENE - OPPOSITE DIRECTION', 'Street Scene' + (st ? ' - ' + st : '') + ' (Opposite Direction)', 'Site: Property Access (Street Scene)', 1);
+  /* once rooms are labeled on the sketch, the sketch decides the interior photos and every labeled room is required */
+  const sk = skRooms(c).any, need = n => sk ? n > 0 : true;
+  if (need(cnt('Living'))) add('Living room', 'LIVING ROOM', 'Living Room', PSEC.int, 1);
+  if (cnt('Family')) add('Family room', 'FAMILY ROOM', 'Family Room', PSEC.int, 1);
+  if (cnt('Dining')) add('Dining room', 'DINING ROOM', 'Dining Room', PSEC.int, 1);
+  const kit = sk ? cnt('Kitchen') : Math.max(1, cnt('Kitchen')); for (let i = 1; i <= kit; i++) add(i > 1 ? 'Kitchen ' + i : 'Kitchen', 'KITCHEN', 'Kitchen' + (kit > 1 ? ' ' + i : ''), PSEC.int, 1);
+  if (cnt('Nook')) add('Nook', 'NOOK', 'Nook', PSEC.int, sk);
+  const pri = cnt('Primary bed') > 0, beds = sk ? cnt('Bedroom') + cnt('Primary bed') : Math.max(1, d.beds || 0);
+  for (let i = 1; i <= beds; i++) { const pr = pri && i === 1; add('Bedroom ' + i, pr ? 'PRIMARY BEDROOM' : 'BEDROOM', pr ? 'Primary Bedroom' : 'Bedroom ' + i, PSEC.int, 1); }
+  const fb = sk ? cnt('Bath') : Math.max(1, d.fullBaths || 0), hb = sk ? cnt('Half bath') : d.halfBaths || 0;
+  for (let i = 1; i <= fb; i++) add('Bath ' + i, 'BATH', 'Bathroom ' + i, PSEC.int, 1);
+  for (let i = 1; i <= hb; i++) add('Half bath ' + i, '1/2 BATH', 'Half Bath' + (hb > 1 ? ' ' + i : ''), PSEC.int, 1);
+  for (const r of ['Laundry', 'Office', 'Den', 'Bonus', 'Foyer', 'Utility', 'Storage']) if (cnt(r)) { const n = r === 'Bonus' ? 'Bonus Room' : r; add(r, n.toUpperCase(), n, PSEC.int, sk); }
+  for (const n of new Set(L)) if (!PH_KNOWN.has(n.toLowerCase()) && !PH_SKIP.has(n.toLowerCase())) add('Room: ' + n, n.toUpperCase(), n, PSEC.int, sk);
+  if ((d.basement && d.basement !== 'None') || sh.some(x => x.level === 'Bsmt')) add('Basement', 'BASEMENT', 'Below-Grade Area', PSEC.int, 1);
+  if (d.attic && d.attic !== 'None') add('Attic', 'ATTIC', 'Attic', PSEC.int);
+  if (d.fireplaces > 0) add('Fireplace', 'FIREPLACE', 'Fireplace', PSEC.int);
+  add('Smoke detector', 'SMOKE DETECTOR', 'Smoke Detector', PSEC.sup, 1);
+  add('CO detector', 'CO DETECTOR', 'Carbon Monoxide Detector', PSEC.sup, 1);
+  add('Water heater', 'WATER HEATER', 'Water Heater', PSEC.dis, 1);
+  out[out.length - 3].h = 'Each bedroom, the hallway outside them, and every level'; out[out.length - 2].h = 'Outside the sleeping areas and on every level'; out[out.length - 1].h = 'Show both straps, or the tankless unit';
+  if (ex.includes('Pool')) add('Pool', 'POOL', 'Pool', PSEC.amen, 1);
+  if (ex.includes('Spa')) add('Spa', 'SPA', 'Spa', PSEC.amen, 1);
+  for (const o of ['Porch', 'Patio', 'Deck', 'Balcony']) if ((d.outdoor || []).includes(o) || cnt(o) || kinds.has(o)) add(o, o.toUpperCase(), o, PSEC.amen);
+  if ((d.garage && d.garage !== 'None') || cnt('Garage') || kinds.has('Garage')) add('Garage', 'GARAGE', 'Garage', PSEC.veh, 1);
+  if (d.carport > 0 || kinds.has('Carport')) add('Carport', 'CARPORT', 'Carport', PSEC.veh, 1);
+  if (ex.includes('ADU') || cnt('ADU') || kinds.has('ADU')) { add('ADU exterior', 'ADU EXTERIOR', 'ADU Exterior', 'Outbuilding: Standalone ADU (or Dwelling Exterior if attached)', 1); add('ADU living', 'ADU LIVING ROOM', 'ADU Living Area', PSEC.int + ': ADU', 1); add('ADU kitchen', 'ADU KITCHEN', 'ADU Kitchen', PSEC.int + ': ADU', 1); add('ADU bath', 'ADU BATH', 'ADU Bathroom', PSEC.int + ': ADU', 1); }
+  if (ex.some(x => x.startsWith('Solar'))) add('Solar', 'SOLAR PANELS', 'Solar Panels', PSEC.grn);
+  if (ex.includes('View')) add('View', 'VIEW', 'View', 'Site: View', 1);
+  add('Damage', 'DEFICIENCY', 'Observed Deficiency', 'Same section as the item (Exterior, Interior, Site)');
+  add('Other', 'OTHER', 'Other', PSEC.sup);
+  return out;
+}
+/* interior rooms labeled on the sketch (room labels plus named interior-wall rooms) */
+function skRooms(c) {
+  const S = c.sketch || {}, L = [...(S.labels || []).map(x => x.t), ...(S.shapes || []).filter(x => x.kind === 'Room' && x.name && x.walls.length).map(x => x.name.trim())];
+  const ext = new Set(['garage', 'porch', 'deck', 'patio', 'balcony', 'adu']), n = t => L.filter(x => x.toLowerCase() === t).length;
+  return {any: L.some(x => !PH_SKIP.has(x.toLowerCase()) && !ext.has(x.toLowerCase())), beds: n('bedroom') + n('primary bed'), baths: n('bath'), halfs: n('half bath'), kitchens: n('kitchen')};
+}
+const isAz = () => cur && cur.d.software === 'apprAIz';
+const capOf = (sl, az) => az ? sl.a : sl.t;
 
 /* ---------- storage on the phone (IndexedDB) ---------- */
 let idb;
@@ -219,7 +269,7 @@ const photosOf = id => new Promise((res, rej) => { const r = idb.transaction('ph
 let list = [], cur = null, sec = 0, pics = [], urls = [];
 function blank() {
   return {id: 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), created: Date.now(), updated: Date.now(), status: 'In progress',
-    d: {inspDate: today(), form: 'UAD 3.6', software: 'Titan', levels: 1, units: 1, attic: 'Scuttle', outdoor: ['Porch']}, areas: []};
+    d: {inspDate: today(), form: 'UAD 3.6', ptype: 'Detached', software: 'Titan', levels: 1, units: 1, attic: 'Scuttle', outdoor: ['Porch']}, areas: []};
 }
 let saveT;
 function save() {
@@ -295,7 +345,7 @@ function skCalc(sh) {
   for (const q of pcs) { const m = out.find(o => eq(o.l0, o.l1) && eq(o.r0, o.r1) && eq(q.l0, q.l1) && eq(q.r0, q.r1) && eq(o.l1, q.l0) && eq(o.r1, q.r0) && eq(o.y1, q.y0)); if (m) m.y1 = q.y1; else out.push({...q}); }
   return out.map(q => { const wt = q.r0 - q.l0, wb = q.r1 - q.l1, h = q.y1 - q.y0, a = (wt + wb) / 2 * h; return {a, txt: eq(wt, wb) ? ft1(wt) + ' x ' + ft1(h) + ' = ' + a.toFixed(1) : '(' + ft1(wt) + ' + ' + ft1(wb) + ') / 2 x ' + ft1(h) + ' = ' + a.toFixed(1)}; });
 }
-const skMeas = () => sk().measure || (/1073|condo/i.test(cur.d.form || '') ? 'Interior' : 'Exterior');
+const skMeas = () => sk().measure || (/1073|2090/.test(cur.d.form || '') || cur.d.ptype === 'Condo' ? 'Interior' : 'Exterior');
 function skAnsi() {
   const S = sk(), shp = S.shapes.filter(x => x.walls.length), out = [];
   if (!shp.length) return out;
@@ -403,7 +453,7 @@ function skDir(d) {
 }
 function skTap(wx, wy) {
   const S = sk(), a = S.shapes[S.act], lv = skLevel(), t = 18 * skK;
-  if (skLab) { S.labels = S.labels || []; const i = S.labels.findIndex(L => L.level === lv && Math.hypot(L.x - wx, L.y - wy) < t * 1.4); if (i >= 0) S.labels.splice(i, 1); else S.labels.push({x: r2(wx), y: r2(wy), t: skLab, level: lv}); save(); return skDraw(); }
+  if (skLab) { S.labels = S.labels || []; const fz = 12.6 * skK, i = S.labels.findIndex(L => L.level === lv && Math.abs(L.x - wx) < Math.max(L.t.length * fz * 0.32, 10 * skK) && Math.abs(L.y - wy) < fz * 0.8); if (i >= 0) S.labels.splice(i, 1); else S.labels.push({x: r2(wx), y: r2(wy), t: skLab, level: lv}); save(); return skDraw(); }
   if (a && !a.walls.length) { let best = null, bd = t; for (const sh of S.shapes) if (sh !== a && sh.level === lv) for (const q of skPoly(sh)) { const d = Math.hypot(q[0] - wx, q[1] - wy); if (d < bd) { bd = d; best = q; } } if (best) { a.start = {x: r2(best[0]), y: r2(best[1])}; skMove = false; save(); toast('Starting from that corner'); return skDraw(); } }
   let hit = null, hd = t;
   S.shapes.forEach((sh, si) => { if (sh.level !== lv) return; const p = skPts(sh); sh.walls.forEach((w, i) => { const d = segDist(wx, wy, p[i], p[i + 1]); if (d < hd) { hd = d; hit = {s: si, i}; } }); });
@@ -502,7 +552,14 @@ function missing(c) {
   if (glaTotals(c).above <= 0) out.push({sec: 'gla', k: 'gla', label: 'GLA sketch or measurements'});
   for (const sh of (c.sketch && c.sketch.shapes) || []) { if (sh.walls.length && !sh.closed) out.push({sec: 'gla', k: 'sk', label: 'Sketch: close ' + skName(sh)}); if (sh.closed && aboveLiv(sh) && sh.ceil === 'sloped' && !(+sh.over7 > 0)) out.push({sec: 'gla', k: 'sk', label: 'Sketch: sloped ceiling sq ft for ' + skName(sh)}); }
   const have = new Set(pics.map(p => p.label));
-  for (const s of REQ_SHOTS) if (!have.has(s)) out.push({sec: 'photos', k: 'ph:' + s, label: 'Photo: ' + s});
+  const R = skRooms(c), d0 = c.d;
+  if (R.any) {
+    if (!R.kitchens) out.push({sec: 'gla', k: 'skr', label: 'Sketch: label the kitchen'});
+    if (d0.beds && R.beds !== d0.beds) out.push({sec: 'gla', k: 'skr', label: 'Sketch shows ' + R.beds + ' bedroom' + (R.beds === 1 ? '' : 's') + ', Rooms tab says ' + d0.beds});
+    if (d0.fullBaths && R.baths !== d0.fullBaths) out.push({sec: 'gla', k: 'skr', label: 'Sketch shows ' + R.baths + ' full bath' + (R.baths === 1 ? '' : 's') + ', Rooms tab says ' + d0.fullBaths});
+    if ((d0.halfBaths || 0) !== R.halfs) out.push({sec: 'gla', k: 'skr', label: 'Sketch shows ' + R.halfs + ' half bath' + (R.halfs === 1 ? '' : 's') + ', Rooms tab says ' + (d0.halfBaths || 0)});
+  }
+  for (const s of SHOTS(c)) if (s.req && !have.has(s.k)) out.push({sec: 'photos', k: 'ph:' + s.k, label: 'Photo: ' + capOf(s, c.d.software === 'apprAIz')});
   return out;
 }
 
@@ -575,13 +632,17 @@ function glaView() {
   </div>`).join('') + `<button class="big ghost" id="addArea">+ Add area</button>`;
 }
 function photoView(miss) {
-  const all = [...SHOTS(cur.d), ...OPTIONAL_SHOTS];
-  return `<p class="note">Tap a box to take the photo. Required shots show pink until taken.</p><div class="ph">` + all.map(lbl => {
-    const mine = pics.filter(p => p.label === lbl);
-    const m = miss.has('ph:' + lbl);
-    return `<div class="shot ${mine.length ? 'has' : ''} ${m ? 'miss' : ''}"><b>${esc(lbl)}</b><div class="thumbs">${mine.map(p => `<span><img alt="" src="${thumb(p)}"><button data-delp="${esc(p.id)}" aria-label="Delete photo">✕</button></span>`).join('')}</div>
-      <label>${mine.length ? '+ Another' : 'Take photo'}<input type="file" accept="image/*" capture="environment" data-shot="${esc(lbl)}"></label></div>`;
-  }).join('') + `</div>`;
+  const az = isAz(), list = SHOTS(cur), keys = new Set(list.map(x => x.k));
+  for (const p of pics) if (!keys.has(p.label)) { keys.add(p.label); list.push({k: p.label, t: p.label.toUpperCase(), a: p.label, s: PSEC.sup}); }
+  const grp = k => /^(Front|Rear|Left side|Right side|Street|Street 2)$/.test(k) ? 0 : /^(Smoke detector|CO detector|Water heater)$/.test(k) ? 2 : /^(Pool|Spa|Porch|Patio|Deck|Balcony|Garage|Carport|Solar|View)$/.test(k) ? 3 : /^ADU/.test(k) ? 4 : /^(Damage|Other)$/.test(k) ? 5 : 1;
+  const GN = ['Exterior and street', 'Interior (rooms on the sketch)', 'Smoke, CO and water heater', 'Pool, outdoor and garage', 'ADU', 'Deficiencies and other'];
+  const box = sl => {
+    const mine = pics.filter(p => p.label === sl.k), m = miss.has('ph:' + sl.k);
+    return `<div class="shot ${mine.length ? 'has' : ''} ${m ? 'miss' : ''}"><b>${esc(capOf(sl, az))}</b><small>${esc((sl.h ? sl.h + '. ' : '') + (az ? sl.s : sl.req ? 'Required' : 'Optional'))}</small><div class="thumbs">${mine.map(p => `<span><img alt="" src="${thumb(p)}"><button data-delp="${esc(p.id)}" aria-label="Delete photo">✕</button></span>`).join('')}</div>
+      <label>${mine.length ? '+ Another' : 'Take photo'}<input type="file" accept="image/*" capture="environment" data-shot="${esc(sl.k)}"></label></div>`;
+  };
+  return `<p class="note">Labels match ${az ? 'apprAIz (UAD 3.6 photo types, with the section each goes in)' : 'Titan'}. To switch, change "Finish in" on the Job tab. Rooms you label on the sketch get their own box. Required shots show pink until taken.</p>` +
+    GN.map((g, gi) => { const L = list.filter(sl => grp(sl.k) === gi); return L.length ? `<h3 class="phh">${g}</h3><div class="ph">${L.map(box).join('')}</div>` : ''; }).join('');
 }
 function thumb(p) { if (!p._u) { p._u = URL.createObjectURL(p.blob); urls.push(p._u); } return p._u; }
 function finishView() {
@@ -635,7 +696,7 @@ async function addPhoto(file, label) {
     blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.82)) || file;
   } catch (e) { blob = file; }
   const p = {id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), inspId: cur.id, label, blob, ts: Date.now()};
-  await tx('photos', 'readwrite', s => s.put(p)); pics.push(p); save(); toast(label + ' saved');
+  await tx('photos', 'readwrite', s => s.put(p)); pics.push(p); save(); const sl = SHOTS(cur).find(x => x.k === label); toast((sl ? capOf(sl, isAz()) : label) + ' saved');
 }
 
 /* ---------- package for Claude: zip with inspection.json, summary.txt, photos ---------- */
@@ -649,7 +710,7 @@ function summary() {
   if (S && S.shapes.length) { L.push('', 'Sketch (feet; walls walked from the start corner; U up, D down, L left, R right):'); for (const sh of S.shapes) L.push('  ' + skName(sh) + ' [' + sh.kind + ', ' + SKLV[sh.level] + ', ' + skCat(sh) + ']: ' + (sh.closed ? Math.round(skArea(sh)) + ' sf' : 'NOT CLOSED') + (sh.closed && skGap(sh) >= 0.25 ? ' (walls miss by ' + ft(skGap(sh)) + ' ft)' : '') + '; start ' + sh.start.x + ',' + sh.start.y + '; ' + sh.walls.map(w => w.dir + ' ' + ft(w.len)).join(', ')); }
   const ot = Object.entries(t.other); if (ot.length) L.push('Other areas: ' + ot.map(([k, v]) => k + ' ' + Math.round(v) + ' sf').join('; '));
   if (S && S.shapes.length) { L.push('Measured to ' + skMeas().toLowerCase() + ' walls per ANSI Z765-2021.' + ((S.labels || []).length ? ' Room labels: ' + S.labels.map(x => x.t + ' (' + SKLV[x.level] + ')').join(', ') : '')); for (const [c, tx] of skAnsi()) L.push('  ANSI ' + (c === 'ok' ? 'OK' : c === 'no' ? 'FIX' : 'tip') + ': ' + tx); }
-  L.push('', 'Photos: ' + pics.length);
+  L.push('', 'Photos: ' + pics.length + ' (labels for ' + (isAz() ? 'apprAIz' : 'Titan') + ', in photo-addendum order; see inspection.json for each photo\'s Titan caption and apprAIz section)');
   const m = missing(cur); if (m.length) L.push('Missing: ' + m.map(x => x.label).join('; '));
   return L.join('\n');
 }
@@ -672,7 +733,8 @@ async function sendPkg() {
   const enc = new TextEncoder(), d = cur.d, t = glaTotals(cur);
   const files = [], meta = [];
   let n = 1;
-  for (const p of pics) { const nm = 'photos/' + String(n++).padStart(2, '0') + '-' + p.label.replace(/[^A-Za-z0-9]+/g, '-') + '.jpg'; files.push({name: nm, data: new Uint8Array(await p.blob.arrayBuffer())}); meta.push({file: nm, label: p.label, taken: new Date(p.ts).toISOString()}); }
+  const az = isAz(), SL = SHOTS(cur), idx = k => { const i = SL.findIndex(x => x.k === k); return i < 0 ? 999 : i; };
+  for (const p of [...pics].sort((a, b) => idx(a.label) - idx(b.label) || a.ts - b.ts)) { const sl = SL.find(x => x.k === p.label) || {t: p.label.toUpperCase(), a: p.label, s: PSEC.sup}, cap = capOf(sl, az), nm = 'photos/' + String(n++).padStart(2, '0') + '-' + cap.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.jpg'; files.push({name: nm, data: new Uint8Array(await p.blob.arrayBuffer())}); meta.push({file: nm, box: p.label, caption: cap, titanCaption: sl.t, appraizType: sl.a, appraizSection: sl.s, taken: new Date(p.ts).toISOString()}); }
   const json = {app: 'AppraisALL', version: 1, id: cur.id, status: cur.status, created: cur.created, updated: cur.updated, answers: d, areas: cur.areas.map(a => ({...a, sf: Math.round(areaSf(a))})), gla: {aboveGrade: t.above, basement: t.bsmt, other: Object.fromEntries(Object.entries(t.other).map(([k, v]) => [k, Math.round(v)]))}, sketch: cur.sketch && cur.sketch.shapes.length ? {units: 'feet', standard: 'ANSI Z765-2021', measuredTo: skMeas() + ' walls', axes: 'x to the right, y down; walls walked in order from start', labels: cur.sketch.labels || [], ansiCheck: skAnsi().map(([c, tx]) => ({status: c, text: tx})), shapes: cur.sketch.shapes.map(sh => ({name: skName(sh), kind: sh.kind, level: SKLV[sh.level], category: skCat(sh), ceiling: sh.ceil || 'ok', sqftOver7ft: sh.over7 || null, sqftUnder5ft: sh.under5 || null, connected: sh.conn !== false, closed: !!sh.closed, sf: Math.round(skArea(sh)), calculations: skCalc(sh).map(q => q.txt), wallsMissBy: r2(skGap(sh)), start: sh.start, walls: sh.walls, points: skPts(sh).map(q => [r2(q[0]), r2(q[1])])}))} : null, photos: meta, missing: missing(cur).map(x => x.label)};
   if (cur.sketch) for (const lv of Object.keys(SKLV)) { const x = skExport(lv); if (!x) continue; files.push({name: 'sketch-' + lv + '.svg', data: enc.encode(x.svg)}); const png = await svgPng(x.svg, x.W, x.H); if (png) files.push({name: 'sketch-' + lv + '.png', data: png}); }
   files.unshift({name: 'summary.txt', data: enc.encode(summary())}, {name: 'inspection.json', data: enc.encode(JSON.stringify(json, null, 2))});

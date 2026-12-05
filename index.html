@@ -1734,6 +1734,84 @@ function convertForm(d, from, to) {
   }
   return n;
 }
+/* ---------- what goes into a Titan legacy report (1004 / 2055 UAD field names), for the one-click fill on the computer ---------- */
+const CABBR = {Good: 'Good', Average: 'Avg', Fair: 'Fair', Poor: 'Poor'};
+function mcText(o) {
+  if (!o || empty(o.m)) return '';
+  const ms = [].concat(o.m), cs = ms.map(m => CABBR[(o.e && o.e[m] && o.e[m].c) || ''] || '');
+  if (cs.every(c => !c)) return ms.join('/');
+  if (cs.every(c => c === cs[0])) return ms.filter(m => !/^None/.test(m)).join('/') + '/' + cs[0];
+  return ms.map((m, i) => m + (cs[i] ? '/' + cs[i] : '')).join(', ');
+}
+const T26T = {'Less than one year ago': '<1 year ago', 'One to five years ago': '1-5 years ago', 'Six to ten years ago': '6-10 years ago', 'Eleven to fifteen years ago': '11-15 years ago', 'Timeframe unknown': 'Unknown'};
+const VWT = {'Res - Residential': 'Residential', 'Wtr - Water': 'Water', 'Pstrl - Pastoral': 'Pastoral', 'Woods': 'Woods', 'Prk - Park': 'Park', 'Glfvw - Golf course': 'Golf Course', 'CtySky - City skyline': 'City/Skyline', 'Mtn - Mountain': 'Mountain', 'CtyStr - City street': 'City Street', 'Ind - Industrial': 'Industrial', 'PwrLn - Power lines': 'Power Lines', 'LtdSght - Limited sight': 'Limited Sight', 'Other': 'Other (describe)'};
+function titanOps(c) {
+  let d = c.d; if (is36(d)) { d = JSON.parse(JSON.stringify(d)); convertForm(d, 'UAD 3.6', '1004'); }
+  const ops = [], T = (f, v, l, mode) => { if (!empty(v) && v !== 0) ops.push({f, t: 'text', v: String(v), l, mode}); }, X = (f, on, l) => ops.push({f, t: 'check', v: !!on, l}), CB = (f, v, l) => { if (v) ops.push({f, t: 'combo', v, l}); };
+  const grp = (map, val, l) => { if (empty(val)) return; for (const [f, opt] of Object.entries(map)) X(f, opt === val, l + ': ' + opt); };
+  const has = (k, v) => [].concat(d[k] || []).includes(v);
+  grp({SUBOCCUP_OWNER: 'Owner', SUBOCCUP_TENANT: 'Tenant', SUBOCCUP_VACANT: 'Vacant'}, d.occupancy, 'Occupant');
+  /* site */
+  T('SITDIMENSIONS', d.dims, 'Dimensions'); T('SITSITEAREA', d.siteArea, 'Site area'); T('SITSHAPE', d.shape, 'Shape');
+  if (d.viewR) CB('DP_SITVW1', {N: 'Neutral', B: 'Beneficial', A: 'Adverse'}[d.viewR[0]], 'View rating');
+  const vf = (d.viewF || []).map(x => VWT[x]).filter(Boolean); CB('DP_SITVW2', vf[0], 'View factor 1'); CB('DP_SITVW3', vf[1], 'View factor 2');
+  grp({SITZON_LEGAL: 'Legal', SITZON_LEGALNON: 'Legal Nonconforming', SITZON_NOZONING: 'No Zoning', SITZON_ILLEGAL: 'Illegal'}, d.zoneComp, 'Zoning compliance');
+  const util = (pub, oth, txt, v, l) => { if (!v) return; X(pub, v === 'Public', l + ' public'); X(oth, v !== 'Public', l + ' other'); if (v !== 'Public') T(txt, v === 'None' ? 'None' : (v.match(/\((.*)\)/) || [])[1] || '', l + ' (describe)'); };
+  util('UTLELECT_PUB', 'UTLELECT_OTH', 'UTLELECT_OTHER', d.elec, 'Electricity'); util('UTLGAS_PUB', 'UTLGAS_OTH', 'UTLGAS_OTHER', d.gas, 'Gas'); util('UTLWATER_PUB', 'UTLWATER_OTH', 'UTLWATER_OTHER', d.water, 'Water'); util('UTLSANSEW_PUB', 'UTLSANSEW_OTH', 'UTLSANSEW_OTHER', d.sewer, 'Sanitary sewer');
+  T('OSISTREET_TYPE', d.stSurf, 'Street'); grp({OSISTREET_PUB: 'Public', OSISTREET_PRIV: 'Private'}, d.street, 'Street');
+  if (d.alley === 'None') { T('OSIALLEY_TYPE', 'None', 'Alley'); X('OSIALLEY_PUB', false, 'Alley public'); X('OSIALLEY_PRIV', false, 'Alley private'); } else if (d.alley) { T('OSIALLEY_TYPE', 'Alley', 'Alley'); grp({OSIALLEY_PUB: 'Public', OSIALLEY_PRIV: 'Private'}, d.alley, 'Alley'); }
+  grp({SITFLDHAZ_YES: 'Yes', SITFLDHAZ_NO: 'No'}, d.femaSfha, 'FEMA flood hazard');
+  if (d.femaZone) { const [z, m] = d.femaZone.split(/\s*[·,|]\s*/); T('SITFEMAZONE', z, 'FEMA zone'); T('SITFEMAMAPNO', m, 'FEMA map #'); }
+  grp({UTLOSI_TYP_YES: 'Yes', UTLOSI_TYP_NO: 'No'}, d.utilTyp, 'Utilities typical'); grp({SITADVCOND_YES: 'Yes', SITADVCOND_NO: 'No'}, d.adverse, 'Adverse site conditions');
+  if (d.adverse === 'Yes') T('SITCOMMENTS_1', d.adverseTx, 'Site comments', 'ifEmpty');
+  /* improvements */
+  grp({UNIT_SINGLE: 'One', UNIT_ACC_INLAW: 'One with Accessory Unit'}, d.units1, 'Units');
+  T('GDSNUMSTORIES', d.stories, '# of stories'); grp({GDSTYPE_DETACH: 'Det.', GDSTYPE_ATTACH: 'Att.', GDSTYPE_SEMIDET: 'S-Det./End Unit'}, d.attType, 'Type');
+  grp({GDSEXISTING: 'Existing', GDSPROPOSED: 'Proposed', GDSUNDERCONSTR: 'Under Const.'}, d.status, 'Status');
+  T('GDSDESIGN', d.design, 'Design (style)'); T('PJIYRBUILT', d.yearBuilt, 'Year built'); T('GDSEFFECTAGE', d.effAge, 'Effective age');
+  if (!empty(d.fnd)) { X('BSMAREASLAB', has('fnd', 'Concrete Slab'), 'Concrete slab'); X('BSMAREACRAWL', has('fnd', 'Crawl Space'), 'Crawl space'); X('BSMAREAFULL', has('fnd', 'Full Basement'), 'Full basement'); X('BSMAREAPART', has('fnd', 'Partial Basement'), 'Partial basement'); }
+  const bs = glaTotals(c).bsmt; T('BSMAREASF', d.bsmtSf || (bs > 0 ? bs : ''), 'Basement area'); T('BSMPCTFINISHED', d.bsmtPct, 'Basement finish %');
+  if (d.bsmtExit) X('BSMEXTRNACCESS', d.bsmtExit === 'Yes', 'Outside entry/exit'); if (d.sump) X('BSMSUMPPUMP', d.sump === 'Yes', 'Sump pump');
+  if (!empty(d.evid)) { X('FNDINFESTED', has('evid', 'Infestation'), 'Infestation'); X('BSMDAMPNESS', has('evid', 'Dampness'), 'Dampness'); X('FNDSETTLEMENT', has('evid', 'Settlement'), 'Settlement'); }
+  T('FOUNDWALL_TYPE', mcText(d.xFnd), 'Foundation walls'); T('EXTEXTWALLS', mcText(d.xWalls), 'Exterior walls'); T('EXTRFSURFACE', mcText(d.xRoof), 'Roof surface'); T('EXTGUTTERS', mcText(d.xGut), 'Gutters & downspouts'); T('EXTWINDTYPE', mcText(d.xWin), 'Window type'); T('EXTSTORMSASH', d.storm, 'Storm sash/insulated'); T('EXTSTORMSCREENS', d.screens, 'Screens');
+  T('INTFLOORS', mcText(d.iFloor), 'Floors'); T('INTWALLS', mcText(d.iWalls), 'Walls'); T('INTTRIM', mcText(d.iTrim), 'Trim/finish'); T('INTBATHFLOOR', mcText(d.iBathF), 'Bath floor'); T('INTBATHWAINSCOT', mcText(d.iBathW), 'Bath wainscot');
+  if (!empty(d.atticL)) for (const [f, o] of [['ATTNONE', 'None'], ['ATTDROPSTAIR', 'Drop Stair'], ['ATTSTAIRS', 'Stairs'], ['ATTFLOOR', 'Floor'], ['ATTSCUTTLE', 'Scuttle'], ['ATTFINISHED', 'Finished'], ['ATTHEATED', 'Heated']]) X(f, has('atticL', o), 'Attic: ' + o);
+  if (d.heatL) { const hv = ['FWA', 'HWBB', 'Radiant'].includes(d.heatL) ? d.heatL : 'Other'; grp({HEAT_FWA: 'FWA', HEAT_HWBB: 'HWBB', HEAT_RADIANT: 'Radiant', HEAT_OTHER: 'Other'}, hv, 'Heating'); if (hv === 'Other') T('HEAT_OTHER_TXT', d.heatL === 'Other' ? '' : d.heatL, 'Heating (describe)'); }
+  T('HACHEATFUEL', d.fuelL, 'Fuel');
+  if (d.coolL) { X('HACCOOLCENTRAL', /Central/.test(d.coolL), 'Central air'); X('AIR_INDIVID', d.coolL === 'Individual', 'Individual'); X('AIR_OTHER', ['Other', 'None'].includes(d.coolL), 'Cooling other'); if (d.coolL === 'None') T('AIR_OTHER_TXT', 'None', 'Cooling (describe)'); }
+  /* amenities (solar stays out of here: it goes in additional features) */
+  if (d.fireplaces > 0) { X('AMNFIREPLC_YES', true, 'Fireplace'); T('AMNFIREPLACE', d.fireplaces, 'Fireplace #'); }
+  if (d.woodstoves > 0) { X('AMNWDSTV_YES', true, 'Woodstove'); T('AMNWDSTV_NUM', d.woodstoves, 'Woodstove #'); }
+  const pd = (d.outdoor || []).filter(x => x === 'Patio' || x === 'Deck'), pc = (d.outdoor || []).filter(x => x === 'Porch' || x === 'Balcony');
+  if (pd.length) { X('AMNPATDECK_YES', true, 'Patio/deck'); T('AMNPATDECK_TXT', pd.join('/'), 'Patio/deck'); }
+  if (pc.length) { X('AMNPORCH_YES', true, 'Porch'); T('AMNPORCH_TXT', pc.join('/'), 'Porch'); }
+  if (d.pool && d.pool !== 'None') { X('AMNPOOL_YES', true, 'Pool'); T('AMNPOOL_TXT', d.pool, 'Pool'); }
+  if (d.fence && d.fence !== 'None') { X('AMNFENCE_YES', true, 'Fence'); T('AMNFENCE_TXT', d.fence, 'Fence'); }
+  const oth = [d.spa && d.spa !== 'None' ? 'Spa' : '', d.amenOther].filter(Boolean).join(', '); if (oth) { X('AMNOTHER_YES', true, 'Other amenity'); T('AMNOTHER_TXT', oth, 'Other amenity'); }
+  /* car storage */
+  const gar = d.garage && d.garage !== 'None';
+  if (d.garage || d.carport || d.driveway) {
+    X('CARNONE_BOX', !gar && !(d.carport > 0) && !(d.driveway > 0), 'Car storage: none');
+    X('CARDRVWY_BOX', d.driveway > 0, 'Driveway'); if (d.driveway > 0) { T('DRIVEWAYCARS', d.driveway, 'Driveway # of cars'); T('SITDRIVEWAY', d.drvSurf, 'Driveway surface'); }
+    X('CAR_GARAGE', gar, 'Garage'); if (gar) T('GARAGECARS', d.garageCars, 'Garage # of cars');
+    X('CAR_CARPORT', d.carport > 0, 'Carport'); if (d.carport > 0) T('CARPORTCARS', d.carport, 'Carport # of cars');
+    if (gar) { X('CARATT_BOX', d.garage === 'Attached', 'Attached'); X('CARDET_BOX', d.garage === 'Detached', 'Detached'); X('CARBLTIN_BOX', d.garage === 'Built-in', 'Built-in'); }
+  }
+  if (!empty(d.appl)) for (const [f, o] of [['KITREFRIGERATOR', 'Refrigerator'], ['KITRANGE', 'Range/Oven'], ['KITDISHWASHER', 'Dishwasher'], ['KITDISPOSAL', 'Disposal'], ['KITMICROWAVE', 'Microwave'], ['KITWASHERDRYER', 'Washer/Dryer'], ['KITOTHERAPPL', 'Other']]) X(f, has('appl', o), 'Appliance: ' + o);
+  /* rooms and GLA from the inspection */
+  T('RMSAGTOTROOMS', d.rooms, 'Rooms'); T('RMSAGTOTBEDROOMS', d.beds, 'Bedrooms'); if (d.fullBaths != null) T('RMSAGTOTBATHS', (d.fullBaths || 0) + '.' + (d.halfBaths || 0), 'Baths');
+  const gla = glaTotals(c).above || (d.glaRep ? String(d.glaRep).replace(/[^\d.]/g, '') : ''); T('RMSAGSQFTGLA', gla, 'GLA');
+  const addl = [d.addl, d.solar && d.solar !== 'None' ? 'Solar panels (' + d.solar.toLowerCase() + ')' : ''].filter(Boolean).join('. '); T('CMTADDFEATURES_1', addl, 'Additional features', 'ifEmpty');
+  /* condition */
+  if (d.condition) CB('DP_OVRLCOND', 'Overall ' + d.condition, 'Condition rating');
+  if (d.kit26 === 'Not Updated' && d.bath26 === 'Not Updated') X('COI_NOUPD', true, 'No updates in the prior 15 years');
+  else { CB('DP_KITTYP', d.kit26, 'Kitchen'); CB('DP_KITAGE', T26T[d.kit26tf], 'Kitchen timeframe'); CB('DP_BATHTYP', d.bath26, 'Bathrooms'); CB('DP_BATHAGE', T26T[d.bath26tf], 'Bathrooms timeframe'); }
+  T('IMPUPDDESC1', d.condTx, 'Condition description', 'ifEmpty');
+  grp({PHYSICALDEF_YES: 'Yes', PHYSICALDEF_NO: 'No'}, d.defic, 'Physical deficiencies'); if (d.defic === 'Yes') T('PHYSICALDEF_TXT', d.repairs, 'Deficiencies (describe)', 'ifEmpty');
+  grp({SUBCONFORMNBH_YES: 'Yes', SUBCONFORMNBH_NO: 'No'}, d.conform, 'Conforms to neighborhood'); if (d.conform === 'No') T('SUBCONFORMNBH_TXT', d.conformTx, 'Conformity (explain)', 'ifEmpty');
+  return ops;
+}
+
 function switchForm(to) {
   const d = cur.d, from = F(d); if (!to || to === from) return;
   const n = convertForm(d, from, to); d.form = to; formChanged(d); save(); render();
@@ -1910,7 +1988,7 @@ async function sendPkg() {
   let n = 1;
   const az = isAz(), SL = SHOTS(cur), idx = k => { const i = SL.findIndex(x => x.k === k); return i < 0 ? 999 : i; };
   for (const p of [...pics].sort((a, b) => idx(a.label) - idx(b.label) || a.ts - b.ts)) { const sl = SL.find(x => x.k === p.label) || {t: p.label.toUpperCase(), a: p.label, s: PSEC.sup}, cap = capOf(sl, az), nm = 'photos/' + String(n++).padStart(2, '0') + '-' + cap.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.jpg'; files.push({name: nm, data: new Uint8Array(await p.blob.arrayBuffer())}); meta.push({file: nm, box: p.label, caption: cap, titanCaption: sl.t, appraizType: sl.a, appraizSection: sl.s, taken: new Date(p.ts).toISOString()}); }
-  const json = {app: 'AppraisALL', version: 1, id: cur.id, status: cur.status, created: cur.created, updated: cur.updated, form: {name: F(d), uad: is36(d) ? '3.6' : '2.6', exteriorOnly: extOnly(d), sections: formFields(d).map(b => ({section: b.section, fields: b.rows.filter(r => !r.head).map(r => ({label: r.label, path: r.path, value: r.value}))}))}, roomsByLevel: roomsByLevel(cur), answers: d, areas: cur.areas.map(a => ({...a, sf: Math.round(areaSf(a))})), gla: {aboveGrade: t.above, basement: t.bsmt, other: Object.fromEntries(Object.entries(t.other).map(([k, v]) => [k, Math.round(v)]))}, sketch: cur.sketch && cur.sketch.shapes.length ? {units: 'feet', standard: 'ANSI Z765-2021', buildings: cur.sketch.blds, doorsAndWindows: cur.sketch.doors, symbolsAndStairs: cur.sketch.items, measuredTo: skMeas() + ' walls', axes: 'x to the right, y down; walls walked in order from start', labels: cur.sketch.labels || [], ansiCheck: skAnsi().map(([c, tx]) => ({status: c, text: tx})), shapes: cur.sketch.shapes.map(sh => ({id: sh.id, building: bldOf(cur.sketch, sh.bld).name, name: skName(sh), kind: sh.kind, level: SKLV[sh.level], category: skCat(sh), ceiling: sh.ceil || 'ok', sqftOver7ft: sh.over7 || null, sqftUnder5ft: sh.under5 || null, connected: sh.conn !== false, closed: !!sh.closed, sf: Math.round(skArea(sh)), netSf: Math.round(skNet(sh)), cutOuts: skCutsOf(sh).map(x => x.id), calculations: skCalc(sh).map(q => q.txt), wallsMissBy: r2(skGap(sh)), start: sh.start, walls: sh.walls, points: skPts(sh).map(q => [r2(q[0]), r2(q[1])])}))} : null, photos: meta, missing: missing(cur).map(x => x.label)};
+  const json = {app: 'AppraisALL', version: 1, id: cur.id, status: cur.status, created: cur.created, updated: cur.updated, form: {name: F(d), uad: is36(d) ? '3.6' : '2.6', exteriorOnly: extOnly(d), sections: formFields(d).map(b => ({section: b.section, fields: b.rows.filter(r => !r.head).map(r => ({label: r.label, path: r.path, value: r.value}))}))}, roomsByLevel: roomsByLevel(cur), titan: {fields: titanOps(cur), note: 'For the AppraisALL Fill button in Titan (1004 / 2055 UAD field names)'}, answers: d, areas: cur.areas.map(a => ({...a, sf: Math.round(areaSf(a))})), gla: {aboveGrade: t.above, basement: t.bsmt, other: Object.fromEntries(Object.entries(t.other).map(([k, v]) => [k, Math.round(v)]))}, sketch: cur.sketch && cur.sketch.shapes.length ? {units: 'feet', standard: 'ANSI Z765-2021', buildings: cur.sketch.blds, doorsAndWindows: cur.sketch.doors, symbolsAndStairs: cur.sketch.items, measuredTo: skMeas() + ' walls', axes: 'x to the right, y down; walls walked in order from start', labels: cur.sketch.labels || [], ansiCheck: skAnsi().map(([c, tx]) => ({status: c, text: tx})), shapes: cur.sketch.shapes.map(sh => ({id: sh.id, building: bldOf(cur.sketch, sh.bld).name, name: skName(sh), kind: sh.kind, level: SKLV[sh.level], category: skCat(sh), ceiling: sh.ceil || 'ok', sqftOver7ft: sh.over7 || null, sqftUnder5ft: sh.under5 || null, connected: sh.conn !== false, closed: !!sh.closed, sf: Math.round(skArea(sh)), netSf: Math.round(skNet(sh)), cutOuts: skCutsOf(sh).map(x => x.id), calculations: skCalc(sh).map(q => q.txt), wallsMissBy: r2(skGap(sh)), start: sh.start, walls: sh.walls, points: skPts(sh).map(q => [r2(q[0]), r2(q[1])])}))} : null, photos: meta, missing: missing(cur).map(x => x.label)};
   if (cur.sketch) for (const b of sk().blds) for (const lv of Object.keys(SKLV)) { const x = skExport(lv, b.id); if (!x) continue; files.push({name: 'sketch-' + x.name + '.svg', data: enc.encode(x.svg)}); const png = await svgPng(x.svg, x.W, x.H); if (png) files.push({name: 'sketch-' + x.name + '.png', data: png}); }
   files.unshift({name: 'summary.txt', data: enc.encode(summary())}, {name: 'inspection.json', data: enc.encode(JSON.stringify(json, null, 2))});
   const safe = (d.address || 'inspection').replace(/[^A-Za-z0-9 .-]+/g, '').trim().replace(/\s+/g, ' ');

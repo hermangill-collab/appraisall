@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AppraisALL Fill for Titan</title>
+<link rel="icon" href="icon-192.png">
+<style>
+body{margin:0;background:#0b0c0d;color:#f2f4f6;font:16px/1.5 -apple-system,Segoe UI,Roboto,Arial,sans-serif}
+main{max-width:720px;margin:0 auto;padding:40px 22px 60px}
+h1{font-size:30px;margin:0 0 6px;display:flex;align-items:center;gap:12px}h1 img{width:44px;height:44px;border-radius:10px}
+p.lead{color:#c9ced3;margin:0 0 28px}
+.bm{display:inline-block;margin:6px 0 4px;padding:14px 22px;border-radius:14px;background:linear-gradient(180deg,#f2f4f6,#c9ced3);color:#0b0c0d;font-weight:800;font-size:18px;text-decoration:none;cursor:grab;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+ol{padding-left:22px}li{margin:0 0 14px}
+.card{background:#16191c;border:1px solid #2b2f34;border-radius:16px;padding:18px 20px;margin:0 0 20px}
+small{color:#aeb4ba}
+code{display:block;white-space:pre-wrap;word-break:break-all;background:#050506;border:1px solid #2b2f34;border-radius:10px;padding:10px;font-size:12.5px;color:#d3d7db;margin-top:8px}
+kbd{background:#2b2f34;border-radius:6px;padding:1px 7px;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+<h1><img src="icon-192.png" alt="">AppraisALL Fill</h1>
+<p class="lead">One click puts your phone inspection into the report you have open in Titan: site, improvements, materials and conditions, rooms and GLA, amenities, car storage, appliances, kitchen and bath updates, and the condition rating.</p>
+<div class="card">
+<b>1. Put the button on your bookmarks bar</b>
+<ol>
+<li>In Chrome on your computer, press <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>B</kbd> if you don't see the bookmarks bar.</li>
+<li>Drag this button up onto the bookmarks bar:<br><a class="bm" id="bm" href="#">AppraisALL Fill</a><br><small>(Drag it; clicking it here does nothing.)</small></li>
+</ol>
+</div>
+<div class="card">
+<b>2. Each report</b>
+<ol>
+<li>On the phone, finish the inspection and tap <b>Send to Claude</b>. Save the file to Google Drive, or email it to yourself.</li>
+<li>On the computer, download that file. It's named "AppraisALL - (address) - (date).zip".</li>
+<li>Open the report in Titan and click <b>AppraisALL Fill</b> on the bookmarks bar.</li>
+<li>Choose the file, check what it shows, and tap <b>Fill this report</b>.</li>
+<li>Look over the list of what changed (each line shows what was there before), then press <kbd>Ctrl</kbd> + <kbd>S</kbd> in Titan. <b>Undo the fill</b> puts everything back if anything looks wrong.</li>
+</ol>
+<small>Comment boxes you've already typed in are left alone. The file is read on your computer only and isn't sent anywhere.</small>
+</div>
+<div class="card">
+<b>If dragging doesn't work</b>
+<ol><li>Right-click the bookmarks bar, choose <b>Add page…</b>, name it <b>AppraisALL Fill</b>, and paste this into the URL box:</li></ol>
+<code id="code"></code>
+</div>
+</main>
+<script>
+const code = "javascript:(function(){var s=document.createElement('script');s.src='https://hermangill-collab.github.io/appraisall/fill.js?t='+Date.now();document.body.appendChild(s);})();";
+document.getElementById('bm').href = code;
+document.getElementById('bm').onclick = e => { e.preventDefault(); alert('Drag this button onto your bookmarks bar, then use it in Titan.'); };
+document.getElementById('code').textContent = code;
+</script>
+</body>
+</html>

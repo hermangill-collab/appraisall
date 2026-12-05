@@ -85,16 +85,20 @@
     return el.value === li.textContent.trim();
   }
   async function fill() {
-    const ops = insp.titan.fields, pre = mainPrefix(), done = [], kept = [], miss = [], same = []; undo = [];
+    const ops = insp.titan.fields, pre = mainPrefix(), done = [], kept = [], miss = [], same = [], long = []; undo = [];
     ui(`<div class="st">Filling… <span id="apfp">0</span> of ${ops.length}</div>`);
     for (let i = 0; i < ops.length; i++) {
       const o = ops[i], el = find(o.f, pre); box.querySelector('#apfp').textContent = i + 1;
       if (!el) { miss.push(o); continue; }
       try {
         if (o.t === 'text') {
-          const old = getText(el).trim(); if (old === o.v) { same.push(o); continue; }
+          const old = getText(el).trim(); if (old === o.v || (o.alts || []).includes(old)) { same.push(o); continue; }
           if (o.mode === 'ifEmpty' && old) { kept.push(o); continue; }
-          setText(el, o.v); undo.push({o, el, old}); done.push({o, old});
+          setText(el, o.v); let used = o.v;
+          /* too long for the box: use the shorter wording the phone sent */
+          for (const a of o.alts || []) { if (el.scrollWidth <= el.clientWidth + 1) break; setText(el, a); used = a; }
+          if (el.scrollWidth > el.clientWidth + 1) long.push(o);
+          undo.push({o, el, old}); done.push({o: {...o, v: used}, old});
         } else if (o.t === 'check') {
           if (el.checked === o.v) { same.push(o); continue; }
           el.scrollIntoView({block: 'center'}); el.click(); undo.push({o, el, old: !o.v}); done.push({o, old: o.v ? 'unchecked' : 'checked'});
@@ -111,6 +115,7 @@
       <small>Look it over, then press <b>Ctrl+S</b> in Titan to save.</small>
       <ul>${shown.map(x => `<li>${esc(x.o.l || x.o.f)}: <b>${esc(x.o.t === 'check' ? '✓' : x.o.v)}</b>${x.old && x.o.t !== 'check' ? ` <i>(was ${esc(x.old)})</i>` : ''}</li>`).join('')}</ul>
       ${kept.length ? `<small style="margin-top:8px">Kept your existing text in: ${esc(kept.map(x => x.o.l).join(', '))}</small>` : ''}
+      ${long.length ? `<small class="warn" style="margin-top:6px">Still too long for its box, shorten by hand: ${esc(long.map(x => x.l).join(', '))}</small>` : ''}
       ${miss.length ? `<small class="warn" style="margin-top:6px">Not on this form: ${esc([...new Set(miss.map(x => x.o.l || x.o.f))].join(', '))}</small>` : ''}
       <button class="btn gh" id="apfundo">Undo the fill</button><button class="btn gh" id="apfagain">Pick another file</button>`);
     box.querySelector('#apfundo').onclick = doUndo; box.querySelector('#apfagain').onclick = () => home();

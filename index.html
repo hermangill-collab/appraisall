@@ -123,7 +123,11 @@ footer #next{background:var(--em);border-color:var(--em);color:#fff;flex:2}
 .sk-pad .k button{min-height:50px;font-size:22px}
 .sk-pad .dir button{background:var(--em2);color:var(--em);font-size:26px}
 .sk-pad .dir button[aria-pressed=true]{background:var(--em);color:#fff}
-.sk-act{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.sk-act{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.sk-act.two{grid-template-columns:1fr 1fr}.sk-act.three{grid-template-columns:repeat(3,1fr)}
+.sk-props .row{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}.sk-props .row .inp{grid-column:auto}
+.sk-disp select{flex:1;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-weight:700;padding:0 8px}
+#skAnsi select{min-height:42px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-weight:700;padding:0 8px;margin:6px 0}
+.chk .tip{color:var(--mut)}
 .sk-act button{min-height:52px;font-size:16px}
 .sk-act button.pri{background:var(--em);border-color:var(--em);color:#fff}
 </style>
@@ -231,25 +235,88 @@ const areaSf = a => { const v = (parseFloat(a.l) || 0) * (parseFloat(a.w) || 0) 
 function glaTotals(c) {
   const by = {}, other = {}; let above = 0, bsmt = 0;
   for (const a of c.areas) { const v = areaSf(a); by[a.level] = (by[a.level] || 0) + v; if (a.level === 'Basement') bsmt += v; else if (a.level !== 'Not GLA') above += v; }
-  for (const sh of (c.sketch && c.sketch.shapes) || []) {
-    const v = skArea(sh); if (!v) continue;
-    if (sh.kind === 'Living') { if (sh.level === 'Bsmt') bsmt += v; else { above += v; by[sh.level] = (by[sh.level] || 0) + v; } }
-    else other[sh.kind] = (other[sh.kind] || 0) + v;
-  }
+  const C = skCats(c); above += C.gla; bsmt += C.finBelow;
+  for (const [l, v] of Object.entries(C.glaBy)) by[l] = (by[l] || 0) + v;
+  for (const [kk, v] of Object.entries(C.other)) if (v > 0) other[kk] = v;
   return {by, other, above: Math.round(above), bsmt: Math.round(bsmt)};
 }
 
 /* ---------- sketch: walk the walls on a keypad, like TOTAL Sketch keyboard entry. Feet; x right, y down ---------- */
 const DIRS = {U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0], UR: [Math.SQRT1_2, -Math.SQRT1_2], UL: [-Math.SQRT1_2, -Math.SQRT1_2], DR: [Math.SQRT1_2, Math.SQRT1_2], DL: [-Math.SQRT1_2, Math.SQRT1_2]};
 const ARROW = {UL: '↖', U: '↑', UR: '↗', L: '←', R: '→', DL: '↙', D: '↓', DR: '↘'};
-const KINDS = ['Living', 'Garage', 'Carport', 'Porch', 'Deck', 'Patio', 'Balcony', 'Other'];
-const KCOL = {Living: '#008c5a', Garage: '#59636b', Carport: '#59636b', Porch: '#b86e00', Deck: '#b86e00', Patio: '#b86e00', Balcony: '#b86e00', Other: '#7a45c4'};
+const KINDS = ['Living', 'Unfinished', 'ADU', 'Garage', 'Carport', 'Porch', 'Deck', 'Patio', 'Balcony', 'Open to below', 'Room', 'Other'];
+const KCOL = {Living: '#008c5a', Unfinished: '#8a6d3b', ADU: '#0b6fa4', Garage: '#59636b', Carport: '#59636b', Porch: '#b86e00', Deck: '#b86e00', Patio: '#b86e00', Balcony: '#b86e00', 'Open to below': '#c0306a', Room: '#3a4540', Other: '#7a45c4'};
+const LABELS = ['Living', 'Family', 'Dining', 'Kitchen', 'Nook', 'Bedroom', 'Primary bed', 'Bath', 'Half bath', 'Laundry', 'Closet', 'Hall', 'Foyer', 'Stairs', 'Up', 'Down', 'Office', 'Den', 'Bonus', 'Utility', 'Storage', 'Garage', 'Porch', 'Deck', 'Patio', 'Balcony', 'ADU', 'Open to below'];
+const ft1 = v => (Math.round(v * 10) / 10).toFixed(1);
+const aboveLiv = sh => sh.kind === 'Living' && sh.level !== 'Bsmt';
+/* ANSI Z765-2021 area breakdown (what the new URAR asks for) */
+function skCat(sh) {
+  const a = skArea(sh), bg = sh.level === 'Bsmt';
+  switch (sh.kind) {
+    case 'Living': if (bg) return 'finished below grade'; if (sh.conn === false) return 'finished non-GLA (not connected)'; if (sh.ceil === 'low') return 'finished non-GLA (ceiling under 7 ft)'; if (sh.ceil === 'sloped') return +sh.over7 >= a / 2 ? 'GLA, less ' + Math.round(+sh.under5 || 0) + ' sf under 5 ft' : 'finished non-GLA (under half is 7 ft+)'; return 'GLA';
+    case 'Unfinished': return bg ? 'unfinished below grade' : 'unfinished above grade';
+    case 'ADU': return 'ADU area';
+    case 'Garage': case 'Carport': return 'vehicle storage';
+    case 'Open to below': return 'opening to floor below, subtracted';
+    case 'Room': return 'interior room';
+    default: return sh.kind.toLowerCase() + ', not living area';
+  }
+}
+function skCats(c) {
+  const R = {gla: 0, glaBy: {}, finBelow: 0, other: {}}, add = (k, v) => { R.other[k] = (R.other[k] || 0) + v; };
+  const S = c.sketch; if (!S) return R;
+  for (const sh of S.shapes) {
+    const a = skArea(sh); if (!a) continue; const bg = sh.level === 'Bsmt';
+    if (sh.kind === 'Living') {
+      if (bg) { R.finBelow += a; continue; }
+      let g = a;
+      if (sh.conn === false || sh.ceil === 'low') g = 0;
+      else if (sh.ceil === 'sloped') g = +sh.over7 >= a / 2 ? a - Math.min(a, +sh.under5 || 0) : 0;
+      if (a - g > 0) add('Finished non-GLA', a - g);
+      R.glaBy[sh.level] = (R.glaBy[sh.level] || 0) + g;
+    } else if (sh.kind === 'Unfinished') add(bg ? 'Unfinished basement' : 'Unfinished above grade', a);
+    else if (sh.kind === 'Open to below') R.glaBy[sh.level] = (R.glaBy[sh.level] || 0) - a;
+    else if (sh.kind !== 'Room') add(sh.kind, a);
+  }
+  for (const l in R.glaBy) { R.glaBy[l] = Math.max(0, R.glaBy[l]); R.gla += R.glaBy[l]; }
+  return R;
+}
+/* calculations that show how each area was figured: horizontal strips, merged into rectangles */
+function skCalc(sh) {
+  const p = skPoly(sh); if (p.length < 3) return [];
+  const ys = p.map(q => q[1]).sort((a, b) => a - b).filter((y, i, A) => !i || y - A[i - 1] > 1e-6), pcs = [];
+  for (let j = 0; j < ys.length - 1; j++) {
+    const y0 = ys[j], y1 = ys[j + 1], ym = (y0 + y1) / 2, xs = [];
+    for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; if ((a[1] - ym) * (b[1] - ym) < 0) { const f = y => a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]); xs.push([f(y0), f(y1), f(ym)]); } }
+    xs.sort((m, n) => m[2] - n[2]);
+    for (let i = 0; i + 1 < xs.length; i += 2) pcs.push({l0: xs[i][0], r0: xs[i + 1][0], l1: xs[i][1], r1: xs[i + 1][1], y0, y1});
+  }
+  const out = [], eq = (a, b) => Math.abs(a - b) < 1e-6;
+  for (const q of pcs) { const m = out.find(o => eq(o.l0, o.l1) && eq(o.r0, o.r1) && eq(q.l0, q.l1) && eq(q.r0, q.r1) && eq(o.l1, q.l0) && eq(o.r1, q.r0) && eq(o.y1, q.y0)); if (m) m.y1 = q.y1; else out.push({...q}); }
+  return out.map(q => { const wt = q.r0 - q.l0, wb = q.r1 - q.l1, h = q.y1 - q.y0, a = (wt + wb) / 2 * h; return {a, txt: eq(wt, wb) ? ft1(wt) + ' x ' + ft1(h) + ' = ' + a.toFixed(1) : '(' + ft1(wt) + ' + ' + ft1(wb) + ') / 2 x ' + ft1(h) + ' = ' + a.toFixed(1)}; });
+}
+const skMeas = () => sk().measure || (/1073|condo/i.test(cur.d.form || '') ? 'Interior' : 'Exterior');
+function skAnsi() {
+  const S = sk(), shp = S.shapes.filter(x => x.walls.length), out = [];
+  if (!shp.length) return out;
+  const open = shp.filter(x => !x.closed), miss = shp.filter(x => x.closed && skGap(x) >= 0.25);
+  out.push(open.length ? ['no', 'Close: ' + open.map(skName).join(', ')] : ['ok', 'Every area is closed']);
+  out.push(miss.length ? ['no', 'Walls don\'t meet: ' + miss.map(x => skName(x) + ' off ' + ft1(skGap(x)) + ' ft').join('; ')] : ['ok', 'All walls meet']);
+  out.push(['ok', (skMeas() === 'Interior' ? 'Measured to interior walls (condo or attached unit)' : 'Measured to exterior walls') + '; dimensions to 0.1 ft, totals to whole sq ft']);
+  for (const x of shp.filter(x => aboveLiv(x) && x.ceil === 'sloped')) { const a = skArea(x); if (!(+x.over7 > 0)) out.push(['no', skName(x) + ': enter the sq ft with a 7 ft or higher ceiling']); else out.push(['ok', skName(x) + ': ' + skCat(x)]); }
+  const non = shp.filter(x => aboveLiv(x) && (x.ceil === 'low' || x.conn === false)); if (non.length) out.push(['ok', 'Kept out of GLA as finished non-GLA: ' + non.map(skName).join(', ')]);
+  if (shp.some(x => aboveLiv(x) && x.level !== '1st')) { out.push(shp.some(x => x.kind === 'Open to below') ? ['ok', 'Openings to the floor below are subtracted'] : ['tip', 'Two-story foyer or great room? Draw it on the upper floor as "Open to below"']); out.push(['tip', 'Stairs count on the floor they go down from; keep the stairwell inside the upper floor outline']); }
+  if (shp.some(x => x.level === 'Bsmt')) out.push(['ok', 'Basement (any part below grade) is kept out of GLA']);
+  if (shp.some(x => x.kind === 'ADU')) out.push(['ok', 'ADU measured the same way and reported separately']);
+  if (!shp.some(x => x.kind === 'Room') && !(S.labels || []).length) out.push(['tip', 'Add room labels; add interior walls (Room) if the layout is unusual and needs a floor plan']);
+  return out;
+}
 const SKLV = {'1st': '1st floor', '2nd': '2nd floor', '3rd': '3rd floor', 'Bsmt': 'Basement'};
 const r2 = v => Math.round(v * 100) / 100;
 const ft = v => String(r2(v));
 const parseLen = s => { s = String(s).trim(); if (!s) return NaN; if (s.includes("'")) { const [f, i] = s.split("'"); return (parseFloat(f) || 0) + (parseFloat(i) || 0) / 12; } return parseFloat(s); };
 const sk = () => cur.sketch || (cur.sketch = {shapes: [], act: -1});
-const skName = sh => sh.name || (sh.kind === 'Living' ? (sh.level === 'Bsmt' ? 'Basement' : 'Living ' + sh.level) : sh.kind);
+const skName = sh => sh.name || (sh.kind === 'Living' ? (sh.level === 'Bsmt' ? 'Basement' : 'Living ' + sh.level) : sh.kind === 'Unfinished' && sh.level === 'Bsmt' ? 'Unfinished basement' : sh.kind);
 function skPts(sh) { let x = sh.start.x, y = sh.start.y; const p = [[x, y]]; for (const w of sh.walls) { const v = DIRS[w.dir]; x += v[0] * w.len; y += v[1] * w.len; p.push([x, y]); } return p; }
 function skPoly(sh) { const p = skPts(sh), l = p[p.length - 1]; if (p.length > 2 && Math.hypot(l[0] - p[0][0], l[1] - p[0][1]) < 0.05) p.pop(); return p; }
 function skGap(sh) { const p = skPts(sh), l = p[p.length - 1]; return Math.hypot(l[0] - p[0][0], l[1] - p[0][1]); }
@@ -264,13 +331,14 @@ function skBody(o) {
   const S = sk(), k = o.k, fs = 12 * k, T = `text-anchor="middle" dominant-baseline="central" font-family="Helvetica,Arial,sans-serif" paint-order="stroke" stroke="#fff" stroke-width="${3 * k}" stroke-linejoin="round"`;
   let grid = '', back = '', dots = '', front = '';
   if (o.vis) { const [vx, vy, vw, vh] = o.vis; let st = 5, d = ''; while (vw / st > 60) st *= 2; for (let x = Math.ceil(vx / st) * st; x < vx + vw; x += st) d += `M${r2(x)} ${r2(vy)}V${r2(vy + vh)}`; for (let y = Math.ceil(vy / st) * st; y < vy + vh; y += st) d += `M${r2(vx)} ${r2(y)}H${r2(vx + vw)}`; grid = `<path d="${d}" stroke="#e6ece9" stroke-width="1" vector-effect="non-scaling-stroke"/>`; }
-  const act = S.shapes[o.act];
+  const act = S.shapes[o.act], seen = new Set(), wkey = (a, b) => [a, b].map(q => r2(q[0]) + ',' + r2(q[1])).sort().join('|');
   if (!o.exp && act && !act.walls.length) for (const sh of S.shapes) if (sh !== act && sh.level === o.level) for (const q of skPoly(sh)) dots += `<circle cx="${q[0]}" cy="${q[1]}" r="${5 * k}" fill="#fff" stroke="#5b6661" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
   S.shapes.forEach((sh, si) => {
     const on = sh.level === o.level;
     if (o.exp && !on) return;
     const p = skPts(sh), col = KCOL[sh.kind] || '#555', op = on ? 1 : 0.2, isAct = si === o.act && !o.exp;
-    if (p.length > 1) { const pts = (sh.closed ? skPoly(sh) : p).map(q => r2(q[0]) + ',' + r2(q[1])).join(' '); back += sh.closed ? `<polygon points="${pts}" fill="${col}" fill-opacity="${(isAct ? 0.2 : 0.12) * op}" stroke="${col}" stroke-opacity="${op}" stroke-width="${isAct ? 3.5 : 2.5}" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : `<polyline points="${pts}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`; }
+    const room = sh.kind === 'Room', hole = sh.kind === 'Open to below', dash = hole ? ' stroke-dasharray="7 5"' : '';
+    if (p.length > 1) { const pts = (sh.closed ? skPoly(sh) : p).map(q => r2(q[0]) + ',' + r2(q[1])).join(' '); back += sh.closed ? `<polygon points="${pts}" fill="${col}" fill-opacity="${room ? 0 : (isAct ? 0.2 : 0.12) * op}" stroke="${col}" stroke-opacity="${op}" stroke-width="${room ? (isAct ? 2.5 : 1.5) : isAct ? 3.5 : 2.5}"${dash} stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : `<polyline points="${pts}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`; }
     if (!on) return;
     const last = p[p.length - 1], gap = skGap(sh);
     if (sh.closed && gap >= 0.25) front += `<line x1="${last[0]}" y1="${last[1]}" x2="${p[0][0]}" y2="${p[0][1]}" stroke="#e0306f" stroke-width="3" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/><text x="${(last[0] + p[0][0]) / 2}" y="${(last[1] + p[0][1]) / 2 - fs * 1.2}" font-size="${fs}" font-weight="800" fill="#e0306f" ${T}>off ${ft(gap)}'</text>`;
@@ -281,14 +349,18 @@ function skBody(o) {
       if (nx * (mx - ctr[0]) + ny * (my - ctr[1]) < 0) { nx = -nx; ny = -ny; }
       const sel = o.sel && o.sel.s === si && o.sel.i === i;
       if (sel) back += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#e0306f" stroke-width="9" stroke-opacity=".5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
-      front += `<text x="${mx + nx * fs * 1.1}" y="${my + ny * fs * 1.1}" font-size="${fs}" font-weight="700" fill="${sel ? '#e0306f' : '#28302c'}" ${T}>${ft(w.len)}'</text>`;
+      const rf = room ? -1 : 1, key = wkey(a, b);
+      if (seen.has(key) && !sel) return; seen.add(key);
+      front += `<text x="${mx + nx * fs * 1.1 * rf}" y="${my + ny * fs * 1.1 * rf}" font-size="${room ? fs * 0.85 : fs}" font-weight="700" fill="${sel ? '#e0306f' : '#28302c'}" ${T}>${ft1(w.len)}'</text>`;
     });
-    if (sh.closed) { const c = skCtr(skPoly(sh)); front += `<text x="${c[0]}" y="${c[1] - fs * 0.7}" font-size="${fs * 1.1}" font-weight="800" fill="${col}" ${T}>${esc(skName(sh))}</text><text x="${c[0]}" y="${c[1] + fs * 0.7}" font-size="${fs * 1.1}" font-weight="800" fill="#0b0f0d" ${T}>${Math.round(skArea(sh)).toLocaleString()} sf</text>`; }
+    if (sh.closed && room) { const c = skCtr(skPoly(sh)); front += `<text x="${c[0]}" y="${c[1]}" font-size="${fs}" font-weight="700" fill="${col}" ${T}>${esc(skName(sh))}</text>`; }
+    else if (sh.closed) { const c = skCtr(skPoly(sh)); front += `<text x="${c[0]}" y="${c[1] - fs * 0.7}" font-size="${fs * 1.1}" font-weight="800" fill="${col}" ${T}>${esc(skName(sh))}</text><text x="${c[0]}" y="${c[1] + fs * 0.7}" font-size="${fs * 1.1}" font-weight="800" fill="#0b0f0d" ${T}>${hole ? '−' : ''}${Math.round(skArea(sh)).toLocaleString()} sf</text>`; }
     if (isAct && !sh.closed) front += `<rect x="${p[0][0] - 4 * k}" y="${p[0][1] - 4 * k}" width="${8 * k}" height="${8 * k}" fill="${col}"/><circle cx="${last[0]}" cy="${last[1]}" r="${7 * k}" fill="#e0306f" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
   });
+  for (const L of S.labels || []) if (L.level === o.level) front += `<text x="${L.x}" y="${L.y}" font-size="${fs * 1.05}" font-weight="700" fill="#3a4540" ${T}>${esc(L.t)}</text>`;
   return grid + back + dots + front;
 }
-let skView = null, skK = 1, skVB = [-15, -15, 30, 30], skSel = null, skMove = false, skBuf = '', skDelArm = -1, glaMode = null;
+let skView = null, skK = 1, skVB = [-15, -15, 30, 30], skSel = null, skMove = false, skBuf = '', skDelArm = -1, glaMode = null, skLab = null;
 const skLevel = () => { const a = sk().shapes[sk().act]; return a ? a.level : '1st'; };
 function skDraw() {
   const can = $('#skCan'); if (!can) return;
@@ -300,15 +372,20 @@ function skDraw() {
 }
 function skDisp() {
   const S = sk(), a = S.shapes[S.act], len = parseLen(skBuf);
+  if (skLab) { if (document.activeElement !== $('#skLabSel')) $('#skDisp').innerHTML = `<select id="skLabSel" aria-label="Label">${LABELS.map(l => `<option ${l === skLab ? 'selected' : ''}>${l}</option>`).join('')}</select><small>Tap the drawing to place it. Tap a label to remove it.</small>`; return; }
   $('#skDisp').innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}</b><small>${skSel ? 'Wall ' + (skSel.i + 1) + ': type the new length and tap Save, or tap an arrow to turn it.' : skMove ? 'Move is on: arrows move the starting point without drawing.' : !a ? 'Type a length, then tap the arrow for the direction you walked.' : a.closed ? 'Closed. Tap + New area for the garage, porch, deck or next floor.' : a.walls.length ? 'Next wall: type the length, tap the arrow.' : 'Type the first wall, tap its arrow. To start elsewhere, tap a corner or use Move.'}${skBuf.includes("'") && len > 0 ? ' (' + ft(len) + ' ft)' : ''}</small><button data-skp="bs" aria-label="Delete digit">⌫</button>`;
 }
 function skUI() {
   const S = sk(), a = S.shapes[S.act], t = glaTotals(cur), o = Object.entries(t.other);
-  $('#skTot').innerHTML = `<div><small>GLA above grade</small><b>${t.above.toLocaleString()} sf</b></div><div class="alt"><small>Basement</small><b>${t.bsmt.toLocaleString()} sf</b></div>` + (o.length ? `<p class="note" style="flex-basis:100%;margin:0">${o.map(([kk, v]) => esc(kk) + ' ' + Math.round(v).toLocaleString() + ' sf').join(' · ')}</p>` : '');
+  $('#skTot').innerHTML = `<div><small>GLA above grade</small><b>${t.above.toLocaleString()} sf</b></div><div class="alt"><small>Basement finished</small><b>${t.bsmt.toLocaleString()} sf</b></div>` + (o.length ? `<p class="note" style="flex-basis:100%;margin:0">${o.map(([kk, v]) => esc(kk) + ' ' + Math.round(v).toLocaleString() + ' sf').join(' · ')}</p>` : '');
   $('#skList').innerHTML = S.shapes.map((sh, i) => `<button class="chip" data-ska="${i}" aria-pressed="${i === S.act}">${esc(skName(sh))} · ${sh.closed ? Math.round(skArea(sh)).toLocaleString() + ' sf' + (skGap(sh) >= 0.25 ? ' ⚠' : '') : sh.walls.length ? 'open' : 'new'}</button>`).join('') + `<button class="chip" data-sknew="1">+ New area</button>`;
-  if (document.activeElement !== $('#skNameIn')) $('#skProps').innerHTML = a ? `<select id="skKind" aria-label="Area type">${KINDS.map(kk => `<option ${a.kind === kk ? 'selected' : ''}>${kk}</option>`).join('')}</select><select id="skLvl" aria-label="Floor">${Object.entries(SKLV).map(([v, l]) => `<option value="${v}" ${a.level === v ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="del" data-skx="delarea">${skDelArm === S.act ? 'Sure?' : 'Delete'}</button><input class="inp" id="skNameIn" value="${esc(a.name || '')}" placeholder="Name (optional), e.g. Bonus room">` : '';
+  const fx = a && aboveLiv(a) ? `<div class="row"><select id="skCeil" aria-label="Ceiling"><option value="ok" ${!a.ceil || a.ceil === 'ok' ? 'selected' : ''}>Ceiling 7 ft or more</option><option value="sloped" ${a.ceil === 'sloped' ? 'selected' : ''}>Sloped ceiling</option><option value="low" ${a.ceil === 'low' ? 'selected' : ''}>Ceiling under 7 ft</option></select><select id="skConn" aria-label="Access"><option value="1">Reached from living area</option><option value="0" ${a.conn === false ? 'selected' : ''}>Not connected (outside or garage only)</option></select></div>` + (a.ceil === 'sloped' ? `<div class="row"><input class="inp" id="skO7" inputmode="decimal" value="${esc(a.over7 || '')}" placeholder="Sq ft 7 ft or higher"><input class="inp" id="skU5" inputmode="decimal" value="${esc(a.under5 || '')}" placeholder="Sq ft under 5 ft"></div>` : '') : '';
+  if (!(document.activeElement && document.activeElement.closest && document.activeElement.closest('#skProps'))) $('#skProps').innerHTML = a ? `<select id="skKind" aria-label="Area type">${KINDS.map(kk => `<option ${a.kind === kk ? 'selected' : ''}>${kk}</option>`).join('')}</select><select id="skLvl" aria-label="Floor">${Object.entries(SKLV).map(([v, l]) => `<option value="${v}" ${a.level === v ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="del" data-skx="delarea">${skDelArm === S.act ? 'Sure?' : 'Delete'}</button>${fx}<input class="inp" id="skNameIn" value="${esc(a.name || '')}" placeholder="Name (optional), e.g. Bonus room">` : '';
   skDisp();
-  $('#skAct').innerHTML = skSel ? `<button class="pri" data-skx="savewall">Save wall</button><button data-skx="delwall">Delete wall</button><button data-skx="cancel">Cancel</button>` : `<button data-skx="undo">Undo</button><button class="pri" data-skx="close">Close shape</button><button data-skx="fit">Fit</button>`;
+  const act = $('#skAct'); act.className = 'sk-act' + (skLab ? ' two' : skSel ? ' three' : '');
+  act.innerHTML = skLab ? `<button data-skx="unlabel">Undo label</button><button class="pri" data-skx="labels">Done</button>` : skSel ? `<button class="pri" data-skx="savewall">Save wall</button><button data-skx="delwall">Delete wall</button><button data-skx="cancel">Cancel</button>` : `<button data-skx="undo">Undo</button><button class="pri" data-skx="close">Close</button><button data-skx="labels">Labels</button><button data-skx="fit">Fit</button>`;
+  const an = skAnsi(), m = skMeas();
+  $('#skAnsi').innerHTML = `<b>ANSI Z765 check</b><br><select id="skMeasSel" aria-label="Measured to"><option value="Exterior" ${m === 'Exterior' ? 'selected' : ''}>Measured to exterior walls (houses)</option><option value="Interior" ${m === 'Interior' ? 'selected' : ''}>Measured to interior walls (condos)</option></select>` + (an.length ? `<ul class="chk">${an.map(([c, t]) => `<li class="${c}">${c === 'ok' ? '✓' : c === 'no' ? '⚠' : '•'} ${esc(t)}</li>`).join('')}</ul>` : '<p class="note" style="margin:6px 0 0">Draw the house and this checks it against the ANSI rules.</p>');
   $('#skMv').setAttribute('aria-pressed', skMove);
 }
 function skNew() { const S = sk(), p = S.shapes[S.act] || S.shapes[0]; S.shapes.push({kind: p ? p.kind : 'Living', level: p ? p.level : '1st', name: '', start: p ? {...p.start} : {x: 0, y: 0}, walls: [], closed: false}); S.act = S.shapes.length - 1; skSel = null; skMove = false; save(); }
@@ -326,6 +403,7 @@ function skDir(d) {
 }
 function skTap(wx, wy) {
   const S = sk(), a = S.shapes[S.act], lv = skLevel(), t = 18 * skK;
+  if (skLab) { S.labels = S.labels || []; const i = S.labels.findIndex(L => L.level === lv && Math.hypot(L.x - wx, L.y - wy) < t * 1.4); if (i >= 0) S.labels.splice(i, 1); else S.labels.push({x: r2(wx), y: r2(wy), t: skLab, level: lv}); save(); return skDraw(); }
   if (a && !a.walls.length) { let best = null, bd = t; for (const sh of S.shapes) if (sh !== a && sh.level === lv) for (const q of skPoly(sh)) { const d = Math.hypot(q[0] - wx, q[1] - wy); if (d < bd) { bd = d; best = q; } } if (best) { a.start = {x: r2(best[0]), y: r2(best[1])}; skMove = false; save(); toast('Starting from that corner'); return skDraw(); } }
   let hit = null, hd = t;
   S.shapes.forEach((sh, si) => { if (sh.level !== lv) return; const p = skPts(sh); sh.walls.forEach((w, i) => { const d = segDist(wx, wy, p[i], p[i + 1]); if (d < hd) { hd = d; hit = {s: si, i}; } }); });
@@ -351,8 +429,8 @@ function sketchView() {
   <div class="sk-can" id="skCan"></div><div class="sk-disp" id="skDisp"></div>
   <div class="sk-pad"><div class="k">${['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', "'"].map(n => `<button data-skp="${n}">${n}</button>`).join('')}</div>
   <div class="k dir">${['UL', 'U', 'UR', 'L', 'MV', 'R', 'DL', 'D', 'DR'].map(d => d === 'MV' ? `<button id="skMv" data-skx="move" aria-pressed="false" style="font-size:15px">Move</button>` : `<button data-skd="${d}" aria-label="Wall ${d}">${ARROW[d]}</button>`).join('')}</div></div>
-  <div class="sk-act" id="skAct"></div>
-  <p class="note">Walls in feet: 12.5 or 12'6 both work. Pinch to zoom, drag to look around, tap a wall to fix it, tap inside a shape to pick it. Living areas on the 1st to 3rd floors count toward GLA; Basement counts separately.</p></div>`;
+  <div class="sk-act" id="skAct"></div><div class="card" id="skAnsi"></div>
+  <p class="note">Walls in feet: 12.5 or 12'6 both work. Pinch to zoom, drag to look around, tap a wall to fix it, tap inside a shape to pick it. Living on the 1st to 3rd floors is GLA; anything on Basement is below grade. Room draws interior walls and isn't counted.</p></div>`;
 }
 function skBind() {
   const box = $('#skBox'); if (!box) return;
@@ -369,6 +447,8 @@ function skBind() {
     const x = ds.skx;
     if (x === 'move') { if (a && a.walls.length && !skMove) return toast('Move only works before the first wall. Tap + New area first.'); skMove = !skMove; return skDraw(); }
     if (x === 'fit') { skView = null; return skDraw(); }
+    if (x === 'labels') { skLab = skLab ? null : (skLab || 'Kitchen'); skSel = null; skMove = false; return skDraw(); }
+    if (x === 'unlabel') { const L = S.labels || [], lv = skLevel(); for (let i = L.length - 1; i >= 0; i--) if (L[i].level === lv) { L.splice(i, 1); break; } save(); return skDraw(); }
     if (x === 'cancel') { skSel = null; skBuf = ''; return skDraw(); }
     if (x === 'savewall' && skSel) { const L = parseLen(skBuf); if (L > 0 && L < 1000) S.shapes[skSel.s].walls[skSel.i].len = r2(L); skSel = null; skBuf = ''; save(); return skDraw(); }
     if (x === 'delwall' && skSel) { S.shapes[skSel.s].walls.splice(skSel.i, 1); skSel = null; skBuf = ''; save(); return skDraw(); }
@@ -376,18 +456,30 @@ function skBind() {
     if (x === 'close' && a) { if (a.closed) return toast('Already closed'); if (a.walls.length < 2) return toast('Draw at least 2 walls first'); a.closed = true; const gp = skGap(a); toast(gp >= 0.25 ? 'Walls miss by ' + ft(gp) + ' ft. Closed with a pink dashed line; recheck your measurements.' : skName(a) + ' closed · ' + Math.round(skArea(a)).toLocaleString() + ' sf'); save(); return skDraw(); }
     if (x === 'delarea' && a) { if (skDelArm !== S.act) { skDelArm = S.act; b.textContent = 'Sure?'; return; } S.shapes.splice(S.act, 1); S.act = S.shapes.length - 1; skDelArm = -1; skSel = null; save(); return skDraw(); }
   };
-  box.onchange = e => { const a = sk().shapes[sk().act]; if (!a) return; if (e.target.id === 'skKind') a.kind = e.target.value; else if (e.target.id === 'skLvl') a.level = e.target.value; else return; save(); skDraw(); };
-  box.oninput = e => { if (e.target.id === 'skNameIn') { const a = sk().shapes[sk().act]; if (a) { a.name = e.target.value; save(); skDraw(); } } };
+  box.onchange = e => {
+    const id = e.target.id, v = e.target.value, a = sk().shapes[sk().act];
+    if (id === 'skLabSel') { skLab = v; return; }
+    if (id === 'skMeasSel') { sk().measure = v; save(); return skDraw(); }
+    if (!a) return;
+    if (id === 'skKind') a.kind = v; else if (id === 'skLvl') a.level = v; else if (id === 'skCeil') a.ceil = v; else if (id === 'skConn') a.conn = v === '1' ? undefined : false; else return;
+    save(); e.target.blur(); skDraw();
+  };
+  box.oninput = e => { const a = sk().shapes[sk().act], id = e.target.id; if (!a) return; if (id === 'skNameIn') a.name = e.target.value; else if (id === 'skO7') a.over7 = e.target.value; else if (id === 'skU5') a.under5 = e.target.value; else return; save(); skDraw(); };
   skPan($('#skCan'));
   skDraw();
 }
 function skExport(level) {
   const shapes = sk().shapes.filter(s => s.level === level && s.walls.length);
   if (!shapes.length) return null;
-  const vb = skBounds(shapes), k = vb[2] / 900, fs = 12 * k, top = vb[1] - fs * 3.2, box = [vb[0], top, vb[2], vb[3] + fs * 3.2], W = 1400, H = Math.round(W * box[3] / box[2]);
-  const liv = shapes.filter(s => s.kind === 'Living').reduce((s, sh) => s + skArea(sh), 0);
-  const title = (cur.d.address || 'Sketch') + ' · ' + SKLV[level] + (liv ? ' · living ' + Math.round(liv).toLocaleString() + ' sf' : '');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${box.map(r2).join(' ')}"><rect x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" fill="#fff"/><text x="${box[0] + box[2] / 2}" y="${top + fs * 1.6}" font-size="${fs * 1.3}" font-weight="800" fill="#0b0f0d" text-anchor="middle" dominant-baseline="central" font-family="Helvetica,Arial,sans-serif">${esc(title)}</text>${skBody({k, level, exp: true, act: -1})}</svg>`;
+  const vb = skBounds(shapes), k = vb[2] / 900, fs = 12 * k, lh = fs * 1.6, top = vb[1] - fs * 3.2, C = skCats(cur), g = Math.round(C.glaBy[level] || 0), lines = [];
+  for (const sh of shapes) { if (!sh.closed || sh.kind === 'Room') continue; lines.push([skName(sh) + ': ' + skCat(sh), 1, 0]); for (const q of skCalc(sh)) lines.push([q.txt, 0, 1]); const ar = Math.round(skArea(sh)), u5 = Math.round(Math.min(ar, +sh.under5 || 0));
+    lines.push([sh.kind === 'Open to below' ? 'Subtracted from GLA: ' + ar.toLocaleString() + ' sf' : aboveLiv(sh) && sh.ceil === 'sloped' && +sh.over7 >= skArea(sh) / 2 && u5 ? 'Total ' + ar.toLocaleString() + ' sf, less ' + u5 + ' sf under 5 ft = ' + (ar - u5).toLocaleString() + ' sf GLA' : 'Total ' + ar.toLocaleString() + ' sf', 0, 1]); }
+  if (level !== 'Bsmt' && g) lines.push(['GLA, ' + SKLV[level] + ': ' + g.toLocaleString() + ' sf', 1, 0]);
+  lines.push(['Measured and calculated per ANSI Z765-2021 to ' + skMeas().toLowerCase() + ' walls.', 0, 0], ['Dimensions to the nearest 0.1 ft; totals rounded to the nearest whole sq ft.', 0, 0]);
+  const calcY = vb[1] + vb[3] + fs, box = [vb[0], top, vb[2], vb[3] + fs * 3.2 + lines.length * lh + fs * 2], W = 1400, H = Math.round(W * box[3] / box[2]);
+  const calc = lines.map(([t, b, ind], i) => `<text x="${vb[0] + fs * (ind ? 4 : 2)}" y="${calcY + i * lh}" font-size="${fs}" font-weight="${b ? 800 : 500}" fill="#0b0f0d" dominant-baseline="hanging" font-family="Helvetica,Arial,sans-serif">${esc(t)}</text>`).join('');
+  const title = (cur.d.address || 'Sketch') + ' · ' + SKLV[level] + (g ? ' · GLA ' + g.toLocaleString() + ' sf' : '');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${box.map(r2).join(' ')}"><rect x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" fill="#fff"/><text x="${box[0] + box[2] / 2}" y="${top + fs * 1.6}" font-size="${fs * 1.3}" font-weight="800" fill="#0b0f0d" text-anchor="middle" dominant-baseline="central" font-family="Helvetica,Arial,sans-serif">${esc(title)}</text>${skBody({k, level, exp: true, act: -1})}<line x1="${vb[0] + fs * 2}" y1="${calcY - fs * 0.6}" x2="${vb[0] + vb[2] - fs * 2}" y2="${calcY - fs * 0.6}" stroke="#cfd8d3" stroke-width="1" vector-effect="non-scaling-stroke"/>${calc}</svg>`;
   return {svg, W, H};
 }
 async function svgPng(svg, W, H) {
@@ -408,7 +500,7 @@ function missing(c) {
     if (v === undefined || v === '' || v === null || (Array.isArray(v) && !v.length)) out.push({sec: s.id, k: f.k, label: f.label});
   }
   if (glaTotals(c).above <= 0) out.push({sec: 'gla', k: 'gla', label: 'GLA sketch or measurements'});
-  for (const sh of (c.sketch && c.sketch.shapes) || []) if (sh.walls.length && !sh.closed) out.push({sec: 'gla', k: 'sk', label: 'Sketch: close ' + skName(sh)});
+  for (const sh of (c.sketch && c.sketch.shapes) || []) { if (sh.walls.length && !sh.closed) out.push({sec: 'gla', k: 'sk', label: 'Sketch: close ' + skName(sh)}); if (sh.closed && aboveLiv(sh) && sh.ceil === 'sloped' && !(+sh.over7 > 0)) out.push({sec: 'gla', k: 'sk', label: 'Sketch: sloped ceiling sq ft for ' + skName(sh)}); }
   const have = new Set(pics.map(p => p.label));
   for (const s of REQ_SHOTS) if (!have.has(s)) out.push({sec: 'photos', k: 'ph:' + s, label: 'Photo: ' + s});
   return out;
@@ -430,7 +522,7 @@ async function openInsp(id) {
   cur = cur && cur.id === id ? cur : list.find(c => c.id === id) || cur;
   if (!cur) return showList();
   pics = await photosOf(cur.id);
-  sec = 0; skView = null; skSel = null; skMove = false; skBuf = ''; glaMode = null; $('#home').hidden = false; $('#brand').hidden = true; $('#foot').hidden = false; $('#tabs').hidden = false;
+  sec = 0; skView = null; skSel = null; skMove = false; skBuf = ''; glaMode = null; skLab = null; $('#home').hidden = false; $('#brand').hidden = true; $('#foot').hidden = false; $('#tabs').hidden = false;
   render();
 }
 function renderTabs() {
@@ -554,8 +646,9 @@ function summary() {
   L.push('', 'GLA above grade: ' + t.above + ' sf; basement: ' + t.bsmt + ' sf');
   for (const a of cur.areas) L.push('  ' + (a.name || 'Area') + ' (' + a.level + '): ' + a.l + ' x ' + a.w + (a.shape === 'Triangle' ? ' triangle' : '') + (a.sub ? ' SUBTRACT' : '') + ' = ' + Math.round(areaSf(a)) + ' sf');
   const S = cur.sketch;
-  if (S && S.shapes.length) { L.push('', 'Sketch (feet; walls walked from the start corner; U up, D down, L left, R right):'); for (const sh of S.shapes) L.push('  ' + skName(sh) + ' [' + sh.kind + ', ' + SKLV[sh.level] + ']: ' + (sh.closed ? Math.round(skArea(sh)) + ' sf' : 'NOT CLOSED') + (sh.closed && skGap(sh) >= 0.25 ? ' (walls miss by ' + ft(skGap(sh)) + ' ft)' : '') + '; start ' + sh.start.x + ',' + sh.start.y + '; ' + sh.walls.map(w => w.dir + ' ' + ft(w.len)).join(', ')); }
+  if (S && S.shapes.length) { L.push('', 'Sketch (feet; walls walked from the start corner; U up, D down, L left, R right):'); for (const sh of S.shapes) L.push('  ' + skName(sh) + ' [' + sh.kind + ', ' + SKLV[sh.level] + ', ' + skCat(sh) + ']: ' + (sh.closed ? Math.round(skArea(sh)) + ' sf' : 'NOT CLOSED') + (sh.closed && skGap(sh) >= 0.25 ? ' (walls miss by ' + ft(skGap(sh)) + ' ft)' : '') + '; start ' + sh.start.x + ',' + sh.start.y + '; ' + sh.walls.map(w => w.dir + ' ' + ft(w.len)).join(', ')); }
   const ot = Object.entries(t.other); if (ot.length) L.push('Other areas: ' + ot.map(([k, v]) => k + ' ' + Math.round(v) + ' sf').join('; '));
+  if (S && S.shapes.length) { L.push('Measured to ' + skMeas().toLowerCase() + ' walls per ANSI Z765-2021.' + ((S.labels || []).length ? ' Room labels: ' + S.labels.map(x => x.t + ' (' + SKLV[x.level] + ')').join(', ') : '')); for (const [c, tx] of skAnsi()) L.push('  ANSI ' + (c === 'ok' ? 'OK' : c === 'no' ? 'FIX' : 'tip') + ': ' + tx); }
   L.push('', 'Photos: ' + pics.length);
   const m = missing(cur); if (m.length) L.push('Missing: ' + m.map(x => x.label).join('; '));
   return L.join('\n');
@@ -580,7 +673,7 @@ async function sendPkg() {
   const files = [], meta = [];
   let n = 1;
   for (const p of pics) { const nm = 'photos/' + String(n++).padStart(2, '0') + '-' + p.label.replace(/[^A-Za-z0-9]+/g, '-') + '.jpg'; files.push({name: nm, data: new Uint8Array(await p.blob.arrayBuffer())}); meta.push({file: nm, label: p.label, taken: new Date(p.ts).toISOString()}); }
-  const json = {app: 'AppraisALL', version: 1, id: cur.id, status: cur.status, created: cur.created, updated: cur.updated, answers: d, areas: cur.areas.map(a => ({...a, sf: Math.round(areaSf(a))})), gla: {aboveGrade: t.above, basement: t.bsmt, other: Object.fromEntries(Object.entries(t.other).map(([k, v]) => [k, Math.round(v)]))}, sketch: cur.sketch && cur.sketch.shapes.length ? {units: 'feet', axes: 'x to the right, y down; walls walked in order from start', shapes: cur.sketch.shapes.map(sh => ({name: skName(sh), kind: sh.kind, level: SKLV[sh.level], closed: !!sh.closed, sf: Math.round(skArea(sh)), wallsMissBy: r2(skGap(sh)), start: sh.start, walls: sh.walls, points: skPts(sh).map(q => [r2(q[0]), r2(q[1])])}))} : null, photos: meta, missing: missing(cur).map(x => x.label)};
+  const json = {app: 'AppraisALL', version: 1, id: cur.id, status: cur.status, created: cur.created, updated: cur.updated, answers: d, areas: cur.areas.map(a => ({...a, sf: Math.round(areaSf(a))})), gla: {aboveGrade: t.above, basement: t.bsmt, other: Object.fromEntries(Object.entries(t.other).map(([k, v]) => [k, Math.round(v)]))}, sketch: cur.sketch && cur.sketch.shapes.length ? {units: 'feet', standard: 'ANSI Z765-2021', measuredTo: skMeas() + ' walls', axes: 'x to the right, y down; walls walked in order from start', labels: cur.sketch.labels || [], ansiCheck: skAnsi().map(([c, tx]) => ({status: c, text: tx})), shapes: cur.sketch.shapes.map(sh => ({name: skName(sh), kind: sh.kind, level: SKLV[sh.level], category: skCat(sh), ceiling: sh.ceil || 'ok', sqftOver7ft: sh.over7 || null, sqftUnder5ft: sh.under5 || null, connected: sh.conn !== false, closed: !!sh.closed, sf: Math.round(skArea(sh)), calculations: skCalc(sh).map(q => q.txt), wallsMissBy: r2(skGap(sh)), start: sh.start, walls: sh.walls, points: skPts(sh).map(q => [r2(q[0]), r2(q[1])])}))} : null, photos: meta, missing: missing(cur).map(x => x.label)};
   if (cur.sketch) for (const lv of Object.keys(SKLV)) { const x = skExport(lv); if (!x) continue; files.push({name: 'sketch-' + lv + '.svg', data: enc.encode(x.svg)}); const png = await svgPng(x.svg, x.W, x.H); if (png) files.push({name: 'sketch-' + lv + '.png', data: png}); }
   files.unshift({name: 'summary.txt', data: enc.encode(summary())}, {name: 'inspection.json', data: enc.encode(JSON.stringify(json, null, 2))});
   const safe = (d.address || 'inspection').replace(/[^A-Za-z0-9 .-]+/g, '').trim().replace(/\s+/g, ' ');

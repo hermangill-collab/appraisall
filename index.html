@@ -101,6 +101,32 @@ footer button{flex:1;min-height:56px;border-radius:16px;border:2px solid var(--l
 footer #next{background:var(--em);border-color:var(--em);color:#fff;flex:2}
 .toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;border-radius:12px;padding:10px 16px;font-weight:600;z-index:9;max-width:92vw}
 </style>
+<style>
+.seg{display:flex;border:2px solid var(--em);border-radius:14px;overflow:hidden;margin:2px 0 12px}
+.seg button{flex:1;min-height:44px;border:0;background:transparent;font-weight:800;color:var(--em);touch-action:manipulation}
+.seg button[aria-pressed=true]{background:var(--em);color:#fff}
+#skBox .tot{margin:0 0 8px;gap:8px}#skBox .tot div{padding:8px 12px;flex-basis:120px}#skBox .tot b{font-size:22px}
+#skList{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}#skList::-webkit-scrollbar{display:none}#skList .chip{flex:none}
+.sk-props{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin:8px 0}.sk-props:empty{display:none}
+.sk-props select{min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:0 10px;font-weight:700}
+.sk-props .inp{grid-column:1/-1}.sk-props .del{border:1px solid var(--line);border-radius:12px;background:var(--card);color:#b0103a;font-weight:700;padding:0 12px;touch-action:manipulation}
+.sk-can{height:min(36vh,360px);background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;touch-action:none;margin:8px 0;user-select:none;-webkit-user-select:none}
+.sk-can svg{display:block;width:100%;height:100%}
+.sk-disp{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 12px;margin-bottom:8px}
+.sk-disp b{font-size:28px;min-width:72px;font-variant-numeric:tabular-nums}
+.sk-disp small{color:var(--mut);flex:1;line-height:1.25}
+.sk-disp button{min-width:56px;min-height:48px;border:1px solid var(--line);background:var(--bg);border-radius:12px;font-size:22px;touch-action:manipulation}
+.sk-pad{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
+.sk-pad .k{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.sk-pad .dir{grid-template-rows:repeat(3,1fr)}
+.sk-pad button,.sk-act button{border:1px solid var(--line);background:var(--card);border-radius:12px;font-weight:800;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.sk-pad .k button{min-height:50px;font-size:22px}
+.sk-pad .dir button{background:var(--em2);color:var(--em);font-size:26px}
+.sk-pad .dir button[aria-pressed=true]{background:var(--em);color:#fff}
+.sk-act{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.sk-act button{min-height:52px;font-size:16px}
+.sk-act button.pri{background:var(--em);border-color:var(--em);color:#fff}
+</style>
 <footer id="foot" hidden><button id="prev">Back</button><button id="next">Next</button></footer>
 <div class="toast" id="toast" hidden></div>
 
@@ -203,9 +229,174 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; 
 /* ---------- GLA ---------- */
 const areaSf = a => { const v = (parseFloat(a.l) || 0) * (parseFloat(a.w) || 0) * (a.shape === 'Triangle' ? 0.5 : 1); return a.sub ? -v : v; };
 function glaTotals(c) {
-  const by = {}; let above = 0, bsmt = 0;
+  const by = {}, other = {}; let above = 0, bsmt = 0;
   for (const a of c.areas) { const v = areaSf(a); by[a.level] = (by[a.level] || 0) + v; if (a.level === 'Basement') bsmt += v; else if (a.level !== 'Not GLA') above += v; }
-  return {by, above: Math.round(above), bsmt: Math.round(bsmt)};
+  for (const sh of (c.sketch && c.sketch.shapes) || []) {
+    const v = skArea(sh); if (!v) continue;
+    if (sh.kind === 'Living') { if (sh.level === 'Bsmt') bsmt += v; else { above += v; by[sh.level] = (by[sh.level] || 0) + v; } }
+    else other[sh.kind] = (other[sh.kind] || 0) + v;
+  }
+  return {by, other, above: Math.round(above), bsmt: Math.round(bsmt)};
+}
+
+/* ---------- sketch: walk the walls on a keypad, like TOTAL Sketch keyboard entry. Feet; x right, y down ---------- */
+const DIRS = {U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0], UR: [Math.SQRT1_2, -Math.SQRT1_2], UL: [-Math.SQRT1_2, -Math.SQRT1_2], DR: [Math.SQRT1_2, Math.SQRT1_2], DL: [-Math.SQRT1_2, Math.SQRT1_2]};
+const ARROW = {UL: '↖', U: '↑', UR: '↗', L: '←', R: '→', DL: '↙', D: '↓', DR: '↘'};
+const KINDS = ['Living', 'Garage', 'Carport', 'Porch', 'Deck', 'Patio', 'Balcony', 'Other'];
+const KCOL = {Living: '#008c5a', Garage: '#59636b', Carport: '#59636b', Porch: '#b86e00', Deck: '#b86e00', Patio: '#b86e00', Balcony: '#b86e00', Other: '#7a45c4'};
+const SKLV = {'1st': '1st floor', '2nd': '2nd floor', '3rd': '3rd floor', 'Bsmt': 'Basement'};
+const r2 = v => Math.round(v * 100) / 100;
+const ft = v => String(r2(v));
+const parseLen = s => { s = String(s).trim(); if (!s) return NaN; if (s.includes("'")) { const [f, i] = s.split("'"); return (parseFloat(f) || 0) + (parseFloat(i) || 0) / 12; } return parseFloat(s); };
+const sk = () => cur.sketch || (cur.sketch = {shapes: [], act: -1});
+const skName = sh => sh.name || (sh.kind === 'Living' ? (sh.level === 'Bsmt' ? 'Basement' : 'Living ' + sh.level) : sh.kind);
+function skPts(sh) { let x = sh.start.x, y = sh.start.y; const p = [[x, y]]; for (const w of sh.walls) { const v = DIRS[w.dir]; x += v[0] * w.len; y += v[1] * w.len; p.push([x, y]); } return p; }
+function skPoly(sh) { const p = skPts(sh), l = p[p.length - 1]; if (p.length > 2 && Math.hypot(l[0] - p[0][0], l[1] - p[0][1]) < 0.05) p.pop(); return p; }
+function skGap(sh) { const p = skPts(sh), l = p[p.length - 1]; return Math.hypot(l[0] - p[0][0], l[1] - p[0][1]); }
+function skArea(sh) { if (!sh.closed) return 0; const p = skPoly(sh); let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(a) / 2; }
+function skCtr(p) { let a = 0, cx = 0, cy = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length], f = p[i][0] * q[1] - q[0] * p[i][1]; a += f; cx += (p[i][0] + q[0]) * f; cy += (p[i][1] + q[1]) * f; } if (Math.abs(a) < 1e-6) return [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length]; return [cx / (3 * a), cy / (3 * a)]; }
+function skBounds(shapes) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const sh of shapes) for (const [x, y] of skPts(sh)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } if (x0 === Infinity) return [-15, -15, 30, 30]; const pad = Math.max(5, Math.max(x1 - x0, y1 - y0) * 0.14), w = Math.max(x1 - x0 + 2 * pad, 24), h = Math.max(y1 - y0 + 2 * pad, 24); return [(x0 + x1 - w) / 2, (y0 + y1 - h) / 2, w, h]; }
+const segDist = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)); return Math.hypot(a[0] + u * dx - x, a[1] + u * dy - y); };
+const inPoly = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+
+/* drawing: o = {k: feet per screen px, level, sel, act, exp (export), vis (visible box for the grid)} */
+function skBody(o) {
+  const S = sk(), k = o.k, fs = 12 * k, T = `text-anchor="middle" dominant-baseline="central" font-family="Helvetica,Arial,sans-serif" paint-order="stroke" stroke="#fff" stroke-width="${3 * k}" stroke-linejoin="round"`;
+  let grid = '', back = '', dots = '', front = '';
+  if (o.vis) { const [vx, vy, vw, vh] = o.vis; let st = 5, d = ''; while (vw / st > 60) st *= 2; for (let x = Math.ceil(vx / st) * st; x < vx + vw; x += st) d += `M${r2(x)} ${r2(vy)}V${r2(vy + vh)}`; for (let y = Math.ceil(vy / st) * st; y < vy + vh; y += st) d += `M${r2(vx)} ${r2(y)}H${r2(vx + vw)}`; grid = `<path d="${d}" stroke="#e6ece9" stroke-width="1" vector-effect="non-scaling-stroke"/>`; }
+  const act = S.shapes[o.act];
+  if (!o.exp && act && !act.walls.length) for (const sh of S.shapes) if (sh !== act && sh.level === o.level) for (const q of skPoly(sh)) dots += `<circle cx="${q[0]}" cy="${q[1]}" r="${5 * k}" fill="#fff" stroke="#5b6661" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+  S.shapes.forEach((sh, si) => {
+    const on = sh.level === o.level;
+    if (o.exp && !on) return;
+    const p = skPts(sh), col = KCOL[sh.kind] || '#555', op = on ? 1 : 0.2, isAct = si === o.act && !o.exp;
+    if (p.length > 1) { const pts = (sh.closed ? skPoly(sh) : p).map(q => r2(q[0]) + ',' + r2(q[1])).join(' '); back += sh.closed ? `<polygon points="${pts}" fill="${col}" fill-opacity="${(isAct ? 0.2 : 0.12) * op}" stroke="${col}" stroke-opacity="${op}" stroke-width="${isAct ? 3.5 : 2.5}" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : `<polyline points="${pts}" fill="none" stroke="${col}" stroke-opacity="${op}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`; }
+    if (!on) return;
+    const last = p[p.length - 1], gap = skGap(sh);
+    if (sh.closed && gap >= 0.25) front += `<line x1="${last[0]}" y1="${last[1]}" x2="${p[0][0]}" y2="${p[0][1]}" stroke="#e0306f" stroke-width="3" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/><text x="${(last[0] + p[0][0]) / 2}" y="${(last[1] + p[0][1]) / 2 - fs * 1.2}" font-size="${fs}" font-weight="800" fill="#e0306f" ${T}>off ${ft(gap)}'</text>`;
+    const ctr = p.length > 2 ? skCtr(skPoly(sh)) : [p[0][0], p[0][1] + 1];
+    sh.walls.forEach((w, i) => {
+      const a = p[i], b = p[i + 1], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      let nx = (a[1] - b[1]) / w.len, ny = (b[0] - a[0]) / w.len;
+      if (nx * (mx - ctr[0]) + ny * (my - ctr[1]) < 0) { nx = -nx; ny = -ny; }
+      const sel = o.sel && o.sel.s === si && o.sel.i === i;
+      if (sel) back += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#e0306f" stroke-width="9" stroke-opacity=".5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+      front += `<text x="${mx + nx * fs * 1.1}" y="${my + ny * fs * 1.1}" font-size="${fs}" font-weight="700" fill="${sel ? '#e0306f' : '#28302c'}" ${T}>${ft(w.len)}'</text>`;
+    });
+    if (sh.closed) { const c = skCtr(skPoly(sh)); front += `<text x="${c[0]}" y="${c[1] - fs * 0.7}" font-size="${fs * 1.1}" font-weight="800" fill="${col}" ${T}>${esc(skName(sh))}</text><text x="${c[0]}" y="${c[1] + fs * 0.7}" font-size="${fs * 1.1}" font-weight="800" fill="#0b0f0d" ${T}>${Math.round(skArea(sh)).toLocaleString()} sf</text>`; }
+    if (isAct && !sh.closed) front += `<rect x="${p[0][0] - 4 * k}" y="${p[0][1] - 4 * k}" width="${8 * k}" height="${8 * k}" fill="${col}"/><circle cx="${last[0]}" cy="${last[1]}" r="${7 * k}" fill="#e0306f" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  });
+  return grid + back + dots + front;
+}
+let skView = null, skK = 1, skVB = [-15, -15, 30, 30], skSel = null, skMove = false, skBuf = '', skDelArm = -1, glaMode = null;
+const skLevel = () => { const a = sk().shapes[sk().act]; return a ? a.level : '1st'; };
+function skDraw() {
+  const can = $('#skCan'); if (!can) return;
+  const S = sk(), cw = can.clientWidth || 360, ch = can.clientHeight || 320, vb = skView || skBounds(S.shapes);
+  skVB = vb; skK = Math.max(vb[2] / cw, vb[3] / ch);
+  const vis = [vb[0] + vb[2] / 2 - cw * skK / 2, vb[1] + vb[3] / 2 - ch * skK / 2, cw * skK, ch * skK];
+  can.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.map(r2).join(' ')}" preserveAspectRatio="xMidYMid meet">${skBody({k: skK, level: skLevel(), sel: skSel, act: S.act, vis})}</svg>`;
+  skUI();
+}
+function skDisp() {
+  const S = sk(), a = S.shapes[S.act], len = parseLen(skBuf);
+  $('#skDisp').innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}</b><small>${skSel ? 'Wall ' + (skSel.i + 1) + ': type the new length and tap Save, or tap an arrow to turn it.' : skMove ? 'Move is on: arrows move the starting point without drawing.' : !a ? 'Type a length, then tap the arrow for the direction you walked.' : a.closed ? 'Closed. Tap + New area for the garage, porch, deck or next floor.' : a.walls.length ? 'Next wall: type the length, tap the arrow.' : 'Type the first wall, tap its arrow. To start elsewhere, tap a corner or use Move.'}${skBuf.includes("'") && len > 0 ? ' (' + ft(len) + ' ft)' : ''}</small><button data-skp="bs" aria-label="Delete digit">⌫</button>`;
+}
+function skUI() {
+  const S = sk(), a = S.shapes[S.act], t = glaTotals(cur), o = Object.entries(t.other);
+  $('#skTot').innerHTML = `<div><small>GLA above grade</small><b>${t.above.toLocaleString()} sf</b></div><div class="alt"><small>Basement</small><b>${t.bsmt.toLocaleString()} sf</b></div>` + (o.length ? `<p class="note" style="flex-basis:100%;margin:0">${o.map(([kk, v]) => esc(kk) + ' ' + Math.round(v).toLocaleString() + ' sf').join(' · ')}</p>` : '');
+  $('#skList').innerHTML = S.shapes.map((sh, i) => `<button class="chip" data-ska="${i}" aria-pressed="${i === S.act}">${esc(skName(sh))} · ${sh.closed ? Math.round(skArea(sh)).toLocaleString() + ' sf' + (skGap(sh) >= 0.25 ? ' ⚠' : '') : sh.walls.length ? 'open' : 'new'}</button>`).join('') + `<button class="chip" data-sknew="1">+ New area</button>`;
+  if (document.activeElement !== $('#skNameIn')) $('#skProps').innerHTML = a ? `<select id="skKind" aria-label="Area type">${KINDS.map(kk => `<option ${a.kind === kk ? 'selected' : ''}>${kk}</option>`).join('')}</select><select id="skLvl" aria-label="Floor">${Object.entries(SKLV).map(([v, l]) => `<option value="${v}" ${a.level === v ? 'selected' : ''}>${l}</option>`).join('')}</select><button class="del" data-skx="delarea">${skDelArm === S.act ? 'Sure?' : 'Delete'}</button><input class="inp" id="skNameIn" value="${esc(a.name || '')}" placeholder="Name (optional), e.g. Bonus room">` : '';
+  skDisp();
+  $('#skAct').innerHTML = skSel ? `<button class="pri" data-skx="savewall">Save wall</button><button data-skx="delwall">Delete wall</button><button data-skx="cancel">Cancel</button>` : `<button data-skx="undo">Undo</button><button class="pri" data-skx="close">Close shape</button><button data-skx="fit">Fit</button>`;
+  $('#skMv').setAttribute('aria-pressed', skMove);
+}
+function skNew() { const S = sk(), p = S.shapes[S.act] || S.shapes[0]; S.shapes.push({kind: p ? p.kind : 'Living', level: p ? p.level : '1st', name: '', start: p ? {...p.start} : {x: 0, y: 0}, walls: [], closed: false}); S.act = S.shapes.length - 1; skSel = null; skMove = false; save(); }
+function skDir(d) {
+  const S = sk(), L = parseLen(skBuf), ok = L > 0 && L < 1000;
+  if (skSel) { const w = S.shapes[skSel.s].walls[skSel.i]; w.dir = d; if (ok) w.len = r2(L); skBuf = ft(w.len); save(); return skDraw(); }
+  if (!ok) return toast('Type the length first');
+  let a = S.shapes[S.act];
+  if (!a) { skNew(); a = S.shapes[S.act]; }
+  if (skMove) { if (a.walls.length) return toast('Move only works before the first wall'); const v = DIRS[d]; a.start = {x: r2(a.start.x + v[0] * L), y: r2(a.start.y + v[1] * L)}; skBuf = ''; save(); return skDraw(); }
+  if (a.closed) return toast('This area is closed. Tap + New area, or Undo to reopen it.');
+  a.walls.push({dir: d, len: r2(L)}); skBuf = '';
+  if (a.walls.length >= 3 && skGap(a) < 0.05) { a.closed = true; toast(skName(a) + ' closed · ' + Math.round(skArea(a)).toLocaleString() + ' sf'); }
+  save(); skDraw();
+}
+function skTap(wx, wy) {
+  const S = sk(), a = S.shapes[S.act], lv = skLevel(), t = 18 * skK;
+  if (a && !a.walls.length) { let best = null, bd = t; for (const sh of S.shapes) if (sh !== a && sh.level === lv) for (const q of skPoly(sh)) { const d = Math.hypot(q[0] - wx, q[1] - wy); if (d < bd) { bd = d; best = q; } } if (best) { a.start = {x: r2(best[0]), y: r2(best[1])}; skMove = false; save(); toast('Starting from that corner'); return skDraw(); } }
+  let hit = null, hd = t;
+  S.shapes.forEach((sh, si) => { if (sh.level !== lv) return; const p = skPts(sh); sh.walls.forEach((w, i) => { const d = segDist(wx, wy, p[i], p[i + 1]); if (d < hd) { hd = d; hit = {s: si, i}; } }); });
+  if (hit) { skSel = hit; S.act = hit.s; skBuf = ft(S.shapes[hit.s].walls[hit.i].len); skMove = false; return skDraw(); }
+  for (let si = S.shapes.length - 1; si >= 0; si--) { const sh = S.shapes[si]; if (sh.level === lv && sh.closed && inPoly(wx, wy, skPoly(sh))) { S.act = si; skSel = null; save(); return skDraw(); } }
+  if (skSel) { skSel = null; skBuf = ''; skDraw(); }
+}
+function skPan(can) { /* one finger drags, two fingers pinch; a tap picks a wall, shape or corner */
+  const P = new Map(); let g = null;
+  const world = (cx, cy) => { const r = can.getBoundingClientRect(); return [skVB[0] + skVB[2] / 2 + (cx - r.left - r.width / 2) * skK, skVB[1] + skVB[3] / 2 + (cy - r.top - r.height / 2) * skK]; };
+  const reset = () => { const Q = [...P.values()]; g = {n: Q.length, q: Q.map(p => [...p]), vb: [...(skView || skVB)], k: skK, moved: g ? g.moved : false}; if (Q.length >= 2) { g.w = world((Q[0][0] + Q[1][0]) / 2, (Q[0][1] + Q[1][1]) / 2); g.d = Math.hypot(Q[0][0] - Q[1][0], Q[0][1] - Q[1][1]) || 1; } };
+  can.onpointerdown = e => { try { can.setPointerCapture(e.pointerId); } catch (x) {} if (!P.size) g = null; P.set(e.pointerId, [e.clientX, e.clientY]); reset(); if (P.size > 1) g.moved = true; };
+  can.onpointermove = e => {
+    if (!P.has(e.pointerId) || !g) return; P.set(e.pointerId, [e.clientX, e.clientY]); const Q = [...P.values()];
+    if (g.n === 1) { const dx = Q[0][0] - g.q[0][0], dy = Q[0][1] - g.q[0][1]; if (!g.moved && Math.hypot(dx, dy) < 8) return; g.moved = true; skView = [g.vb[0] - dx * g.k, g.vb[1] - dy * g.k, g.vb[2], g.vb[3]]; skDraw(); }
+    else if (Q.length >= 2) { const d = Math.hypot(Q[0][0] - Q[1][0], Q[0][1] - Q[1][1]) || 1, s = Math.min(8, Math.max(0.05, g.d / d)), w = g.vb[2] * s, h = g.vb[3] * s, k = g.k * s, r = can.getBoundingClientRect(), cx = g.w[0] - ((Q[0][0] + Q[1][0]) / 2 - r.left - r.width / 2) * k, cy = g.w[1] - ((Q[0][1] + Q[1][1]) / 2 - r.top - r.height / 2) * k; skView = [cx - w / 2, cy - h / 2, w, h]; skDraw(); }
+  };
+  can.onpointerup = e => { if (!P.has(e.pointerId)) return; P.delete(e.pointerId); if (!P.size) { if (g && !g.moved) skTap(...world(e.clientX, e.clientY)); g = null; } else reset(); };
+  can.onpointercancel = e => { P.delete(e.pointerId); if (!P.size) g = null; else reset(); };
+}
+function sketchView() {
+  return `<div id="skBox"><div class="tot" id="skTot"></div><div class="chips" id="skList"></div><div class="sk-props" id="skProps"></div>
+  <div class="sk-can" id="skCan"></div><div class="sk-disp" id="skDisp"></div>
+  <div class="sk-pad"><div class="k">${['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', "'"].map(n => `<button data-skp="${n}">${n}</button>`).join('')}</div>
+  <div class="k dir">${['UL', 'U', 'UR', 'L', 'MV', 'R', 'DL', 'D', 'DR'].map(d => d === 'MV' ? `<button id="skMv" data-skx="move" aria-pressed="false" style="font-size:15px">Move</button>` : `<button data-skd="${d}" aria-label="Wall ${d}">${ARROW[d]}</button>`).join('')}</div></div>
+  <div class="sk-act" id="skAct"></div>
+  <p class="note">Walls in feet: 12.5 or 12'6 both work. Pinch to zoom, drag to look around, tap a wall to fix it, tap inside a shape to pick it. Living areas on the 1st to 3rd floors count toward GLA; Basement counts separately.</p></div>`;
+}
+function skBind() {
+  const box = $('#skBox'); if (!box) return;
+  box.onclick = e => {
+    const b = e.target.closest('button'); if (!b || !box.contains(b)) return;
+    const S = sk(), a = S.shapes[S.act], ds = b.dataset;
+    if (ds.skx !== 'delarea') skDelArm = -1;
+    if (ds.skp) { const c = ds.skp; if (c === 'bs') skBuf = skBuf.slice(0, -1); else if (skBuf.length < 8 && !((c === '.' || c === "'") && skBuf.includes(c)) && !(c === "'" && !skBuf)) skBuf += c; return skDisp(); }
+    if (ds.skd) return skDir(ds.skd);
+    if (ds.ska !== undefined) { S.act = +ds.ska; skSel = null; skMove = false; skBuf = ''; save(); return skDraw(); }
+    if (ds.sknew) { skNew(); return skDraw(); }
+    if (ds.skk && a) { a.kind = ds.skk; save(); return skDraw(); }
+    if (ds.skl && a) { a.level = ds.skl; save(); return skDraw(); }
+    const x = ds.skx;
+    if (x === 'move') { if (a && a.walls.length && !skMove) return toast('Move only works before the first wall. Tap + New area first.'); skMove = !skMove; return skDraw(); }
+    if (x === 'fit') { skView = null; return skDraw(); }
+    if (x === 'cancel') { skSel = null; skBuf = ''; return skDraw(); }
+    if (x === 'savewall' && skSel) { const L = parseLen(skBuf); if (L > 0 && L < 1000) S.shapes[skSel.s].walls[skSel.i].len = r2(L); skSel = null; skBuf = ''; save(); return skDraw(); }
+    if (x === 'delwall' && skSel) { S.shapes[skSel.s].walls.splice(skSel.i, 1); skSel = null; skBuf = ''; save(); return skDraw(); }
+    if (x === 'undo' && a) { if (a.closed) a.closed = false; else if (a.walls.length) a.walls.pop(); else { S.shapes.splice(S.act, 1); S.act = S.shapes.length - 1; } save(); return skDraw(); }
+    if (x === 'close' && a) { if (a.closed) return toast('Already closed'); if (a.walls.length < 2) return toast('Draw at least 2 walls first'); a.closed = true; const gp = skGap(a); toast(gp >= 0.25 ? 'Walls miss by ' + ft(gp) + ' ft. Closed with a pink dashed line; recheck your measurements.' : skName(a) + ' closed · ' + Math.round(skArea(a)).toLocaleString() + ' sf'); save(); return skDraw(); }
+    if (x === 'delarea' && a) { if (skDelArm !== S.act) { skDelArm = S.act; b.textContent = 'Sure?'; return; } S.shapes.splice(S.act, 1); S.act = S.shapes.length - 1; skDelArm = -1; skSel = null; save(); return skDraw(); }
+  };
+  box.onchange = e => { const a = sk().shapes[sk().act]; if (!a) return; if (e.target.id === 'skKind') a.kind = e.target.value; else if (e.target.id === 'skLvl') a.level = e.target.value; else return; save(); skDraw(); };
+  box.oninput = e => { if (e.target.id === 'skNameIn') { const a = sk().shapes[sk().act]; if (a) { a.name = e.target.value; save(); skDraw(); } } };
+  skPan($('#skCan'));
+  skDraw();
+}
+function skExport(level) {
+  const shapes = sk().shapes.filter(s => s.level === level && s.walls.length);
+  if (!shapes.length) return null;
+  const vb = skBounds(shapes), k = vb[2] / 900, fs = 12 * k, top = vb[1] - fs * 3.2, box = [vb[0], top, vb[2], vb[3] + fs * 3.2], W = 1400, H = Math.round(W * box[3] / box[2]);
+  const liv = shapes.filter(s => s.kind === 'Living').reduce((s, sh) => s + skArea(sh), 0);
+  const title = (cur.d.address || 'Sketch') + ' · ' + SKLV[level] + (liv ? ' · living ' + Math.round(liv).toLocaleString() + ' sf' : '');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${box.map(r2).join(' ')}"><rect x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" fill="#fff"/><text x="${box[0] + box[2] / 2}" y="${top + fs * 1.6}" font-size="${fs * 1.3}" font-weight="800" fill="#0b0f0d" text-anchor="middle" dominant-baseline="central" font-family="Helvetica,Arial,sans-serif">${esc(title)}</text>${skBody({k, level, exp: true, act: -1})}</svg>`;
+  return {svg, W, H};
+}
+async function svgPng(svg, W, H) {
+  try {
+    const u = URL.createObjectURL(new Blob([svg], {type: 'image/svg+xml'})), img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = u; });
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H); URL.revokeObjectURL(u);
+    const b = await new Promise(r => cv.toBlob(r, 'image/png')); return b ? new Uint8Array(await b.arrayBuffer()) : null;
+  } catch (e) { return null; }
 }
 
 /* ---------- completeness ---------- */
@@ -216,7 +407,8 @@ function missing(c) {
     const v = d[f.k];
     if (v === undefined || v === '' || v === null || (Array.isArray(v) && !v.length)) out.push({sec: s.id, k: f.k, label: f.label});
   }
-  if (glaTotals(c).above <= 0) out.push({sec: 'gla', k: 'gla', label: 'GLA measurements'});
+  if (glaTotals(c).above <= 0) out.push({sec: 'gla', k: 'gla', label: 'GLA sketch or measurements'});
+  for (const sh of (c.sketch && c.sketch.shapes) || []) if (sh.walls.length && !sh.closed) out.push({sec: 'gla', k: 'sk', label: 'Sketch: close ' + skName(sh)});
   const have = new Set(pics.map(p => p.label));
   for (const s of REQ_SHOTS) if (!have.has(s)) out.push({sec: 'photos', k: 'ph:' + s, label: 'Photo: ' + s});
   return out;
@@ -238,7 +430,7 @@ async function openInsp(id) {
   cur = cur && cur.id === id ? cur : list.find(c => c.id === id) || cur;
   if (!cur) return showList();
   pics = await photosOf(cur.id);
-  sec = 0; $('#home').hidden = false; $('#brand').hidden = true; $('#foot').hidden = false; $('#tabs').hidden = false;
+  sec = 0; skView = null; skSel = null; skMove = false; skBuf = ''; glaMode = null; $('#home').hidden = false; $('#brand').hidden = true; $('#foot').hidden = false; $('#tabs').hidden = false;
   render();
 }
 function renderTabs() {
@@ -275,8 +467,11 @@ function render() {
   bind(); window.scrollTo(0, 0);
 }
 function glaView() {
-  const t = glaTotals(cur), lv = ['1st', '2nd', '3rd', 'Basement', 'Not GLA'];
-  return `<p class="note">Your measurements, room by room or by box. Tap "Subtract" for cut-outs.</p>
+  const t = glaTotals(cur), lv = ['1st', '2nd', '3rd', 'Basement', 'Not GLA'], skSf = Math.round(((cur.sketch && cur.sketch.shapes) || []).filter(s => s.kind === 'Living').reduce((n, s) => n + skArea(s), 0));
+  const mode = glaMode || (cur.areas.length && !skSf ? 'list' : 'sketch');
+  const seg = `<div class="seg"><button data-gm="sketch" aria-pressed="${mode === 'sketch'}">Sketch</button><button data-gm="list" aria-pressed="${mode === 'list'}">Measurements</button></div>`;
+  if (mode === 'sketch') return seg + sketchView();
+  return seg + `<p class="note">Your measurements, room by room or by box. Tap "Subtract" for cut-outs.${skSf ? ' Your sketch already counts ' + skSf.toLocaleString() + ' sf; anything here is added on top.' : ''}</p>
   <div class="tot"><div><small>GLA above grade</small><b>${t.above.toLocaleString()} sf</b></div><div class="alt"><small>Basement</small><b>${t.bsmt.toLocaleString()} sf</b></div></div>` +
   cur.areas.map((a, i) => `<div class="area">
     <input class="inp" data-a="${i}" data-f="name" value="${esc(a.name)}" placeholder="Area name">
@@ -328,6 +523,8 @@ function bind() {
   const add = $('#addArea'); if (add) add.onclick = () => { const last = cur.areas[cur.areas.length - 1]; cur.areas.push({name: '', level: last ? last.level : '1st', l: '', w: '', shape: 'Box', sub: ''}); save(); render(); const ins = document.querySelectorAll('.area input[data-f="l"]'); if (ins.length) ins[ins.length - 1].focus(); };
   for (const i of document.querySelectorAll('input[data-shot]')) i.onchange = async () => { for (const f of i.files) await addPhoto(f, i.dataset.shot); render(); };
   for (const b of document.querySelectorAll('[data-delp]')) b.onclick = async () => { await tx('photos', 'readwrite', s => s.delete(b.dataset.delp)); pics = pics.filter(p => p.id !== b.dataset.delp); render(); };
+  for (const b of document.querySelectorAll('[data-gm]')) b.onclick = () => { glaMode = b.dataset.gm; render(); };
+  skBind();
   const s = $('#send'); if (s) s.onclick = sendPkg;
   const c = $('#copy'); if (c) c.onclick = async () => { try { await navigator.clipboard.writeText(summary()); toast('Summary copied'); } catch (e) { toast('Copy not allowed here'); } };
   const md = $('#markDone'); if (md) md.onclick = () => { cur.status = cur.status === 'Complete' ? 'In progress' : 'Complete'; save(); render(); };
@@ -356,6 +553,9 @@ function summary() {
   for (const s of SECTIONS) for (const f of (s.fields || [])) { if (s.id === 'job' || (f.when && !f.when(d))) continue; const v = d[f.k]; if (v === undefined || v === '' || (Array.isArray(v) && !v.length)) continue; L.push(f.label + ': ' + (Array.isArray(v) ? v.join(', ') : v)); }
   L.push('', 'GLA above grade: ' + t.above + ' sf; basement: ' + t.bsmt + ' sf');
   for (const a of cur.areas) L.push('  ' + (a.name || 'Area') + ' (' + a.level + '): ' + a.l + ' x ' + a.w + (a.shape === 'Triangle' ? ' triangle' : '') + (a.sub ? ' SUBTRACT' : '') + ' = ' + Math.round(areaSf(a)) + ' sf');
+  const S = cur.sketch;
+  if (S && S.shapes.length) { L.push('', 'Sketch (feet; walls walked from the start corner; U up, D down, L left, R right):'); for (const sh of S.shapes) L.push('  ' + skName(sh) + ' [' + sh.kind + ', ' + SKLV[sh.level] + ']: ' + (sh.closed ? Math.round(skArea(sh)) + ' sf' : 'NOT CLOSED') + (sh.closed && skGap(sh) >= 0.25 ? ' (walls miss by ' + ft(skGap(sh)) + ' ft)' : '') + '; start ' + sh.start.x + ',' + sh.start.y + '; ' + sh.walls.map(w => w.dir + ' ' + ft(w.len)).join(', ')); }
+  const ot = Object.entries(t.other); if (ot.length) L.push('Other areas: ' + ot.map(([k, v]) => k + ' ' + Math.round(v) + ' sf').join('; '));
   L.push('', 'Photos: ' + pics.length);
   const m = missing(cur); if (m.length) L.push('Missing: ' + m.map(x => x.label).join('; '));
   return L.join('\n');
@@ -380,7 +580,8 @@ async function sendPkg() {
   const files = [], meta = [];
   let n = 1;
   for (const p of pics) { const nm = 'photos/' + String(n++).padStart(2, '0') + '-' + p.label.replace(/[^A-Za-z0-9]+/g, '-') + '.jpg'; files.push({name: nm, data: new Uint8Array(await p.blob.arrayBuffer())}); meta.push({file: nm, label: p.label, taken: new Date(p.ts).toISOString()}); }
-  const json = {app: 'AppraisALL', version: 1, id: cur.id, status: cur.status, created: cur.created, updated: cur.updated, answers: d, areas: cur.areas.map(a => ({...a, sf: Math.round(areaSf(a))})), gla: {aboveGrade: t.above, basement: t.bsmt}, photos: meta, missing: missing(cur).map(x => x.label)};
+  const json = {app: 'AppraisALL', version: 1, id: cur.id, status: cur.status, created: cur.created, updated: cur.updated, answers: d, areas: cur.areas.map(a => ({...a, sf: Math.round(areaSf(a))})), gla: {aboveGrade: t.above, basement: t.bsmt, other: Object.fromEntries(Object.entries(t.other).map(([k, v]) => [k, Math.round(v)]))}, sketch: cur.sketch && cur.sketch.shapes.length ? {units: 'feet', axes: 'x to the right, y down; walls walked in order from start', shapes: cur.sketch.shapes.map(sh => ({name: skName(sh), kind: sh.kind, level: SKLV[sh.level], closed: !!sh.closed, sf: Math.round(skArea(sh)), wallsMissBy: r2(skGap(sh)), start: sh.start, walls: sh.walls, points: skPts(sh).map(q => [r2(q[0]), r2(q[1])])}))} : null, photos: meta, missing: missing(cur).map(x => x.label)};
+  if (cur.sketch) for (const lv of Object.keys(SKLV)) { const x = skExport(lv); if (!x) continue; files.push({name: 'sketch-' + lv + '.svg', data: enc.encode(x.svg)}); const png = await svgPng(x.svg, x.W, x.H); if (png) files.push({name: 'sketch-' + lv + '.png', data: png}); }
   files.unshift({name: 'summary.txt', data: enc.encode(summary())}, {name: 'inspection.json', data: enc.encode(JSON.stringify(json, null, 2))});
   const safe = (d.address || 'inspection').replace(/[^A-Za-z0-9 .-]+/g, '').trim().replace(/\s+/g, ' ');
   const file = new File([zip(files)], 'AppraisALL - ' + safe + ' - ' + (d.inspDate || today()) + '.zip', {type: 'application/zip'});
@@ -396,6 +597,7 @@ $('#prev').onclick = () => { if (sec > 0) { sec--; render(); } };
 $('#next').onclick = () => { if (sec < SECTIONS.length - 1) { sec++; render(); } else showList(); };
 openDB().then(d => { idb = d; showList(); }).catch(() => { $('#view').innerHTML = '<div class="empty">This browser blocked on-phone storage. Open AppraisALL from your home screen in Safari.</div>'; });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+addEventListener('resize', () => { if ($('#skCan')) skDraw(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>

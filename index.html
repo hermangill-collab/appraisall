@@ -228,6 +228,49 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 @media (min-width:1100px) and (min-height:560px){.tabs{display:flex}.tab{text-align:left;padding:12px 14px;font-size:16px}}
 </style>
 <style>
+/* full-screen sketcher: the drawing gets the whole phone, like TOTAL's and apprAIz's sketchers */
+.sk-fold,.skx .skn{display:none}
+body.skfull{overflow:hidden}
+body.skfull>header,body.skfull #tabs,body.skfull #foot{display:none!important}
+body.skfull .toast{z-index:40;bottom:calc(14px + env(safe-area-inset-bottom))}
+body.skfull #skBox{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;gap:6px;padding:calc(6px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left))}
+body.skfull .skx .skn{display:inline-block}
+body.skfull .skx .sk-top{margin:0;flex-wrap:nowrap;gap:5px}
+body.skfull .skx .sk-top .skn[data-skx=back]{min-width:40px;font-size:22px;padding:0}
+body.skfull .skx select.skp{max-width:none;min-width:0;flex:1 1 0}
+body.skfull .sk-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;grid-template-areas:"stage" "rail" "side";gap:6px}
+body.skfull .sk-stage{grid-area:stage;position:relative;top:auto;min-height:0}
+body.skfull .sk-rail{grid-area:rail;position:static}
+body.skfull .sk-side{grid-area:side;max-height:46dvh;overflow-y:auto;overscroll-behavior:contain}
+body.skfull .skx .sk-can{height:100%;aspect-ratio:auto;max-height:none;min-height:0;border-radius:14px}
+body.skfull #skBox.skhide .sk-side{display:none}
+body.skfull .sk-glab{display:block;position:absolute;left:8px;bottom:8px;z-index:2;background:#fff;color:#0b0c0d;border:1px solid #dcdfe2;border-radius:10px;padding:7px 10px;font-weight:800;font-size:13px;pointer-events:none}
+.sk-glab,.kp .kmb{display:none}
+body.skfull .sk-main{align-items:stretch}
+body.skfull .sk-fold{display:block;position:absolute;right:8px;bottom:8px;z-index:2;min-height:36px;padding:0 12px;border:1px solid #dcdfe2;border-radius:10px;background:#fff;color:#0b0c0d;font-weight:800;font-size:13px;touch-action:manipulation}
+@media (max-width:599px){body.skfull .sk-top .w{display:none}body.skfull .skx .tb{padding:0 9px}}
+@media (max-width:599px),(max-height:520px){
+  /* phone: a short keypad so the drawing stays big; angle, bay, arc and shapes sit behind More */
+  body.skfull .sk-side{max-height:min(46dvh,330px)}
+  body.skfull .sk-rail button{padding:4px 0 3px}body.skfull .sk-rail svg{width:18px;height:18px}
+  body.skfull .sk-disp{padding:3px 4px 3px 10px}body.skfull .sk-disp b{font-size:22px}body.skfull .sk-disp button{min-height:40px}
+  body.skfull .kp button{min-height:42px}
+  body.skfull .kp.ex{margin-top:6px}
+  body.skfull .kp.ex>[data-skx=undo],body.skfull .kp.ex>[data-skx=redo]{display:none}
+  body.skfull #skBox:not(.kmore) .kp.ex>[data-skp],body.skfull #skBox:not(.kmore) .kp.ex>.q{display:none}
+  body.skfull .kp .kmb{display:flex;grid-column:span 2}
+  body.skfull .kp.ex>[data-skx=cancel]{grid-column:span 2}
+  body.skfull .kp.ex>.mv{grid-column:span 4;font-size:13px;min-height:42px}
+  body.skfull .kp.ex>[data-skx=close]{grid-column:span 4;font-size:15px;min-height:42px}
+  body.skfull #skBox.kmore .kp .kmb{background:var(--em2)}
+}
+@media (min-width:700px){
+  body.skfull .sk-main{grid-template-columns:64px minmax(0,1fr) clamp(280px,30vw,340px);grid-template-rows:minmax(0,1fr);grid-template-areas:"rail stage side"}
+  body.skfull .sk-rail{grid-template-columns:1fr;align-content:start;overflow-y:auto;min-height:0}
+  body.skfull .sk-rail button{padding:7px 0}
+  body.skfull .sk-side{max-height:none;min-height:0;height:100%}
+  body.skfull #skBox.skhide .sk-main{grid-template-columns:64px minmax(0,1fr);grid-template-areas:"rail stage"}
+}
 /* sketch editor */
 .skx .sk-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
 .skx .sk-top .sp{flex:1}
@@ -1251,7 +1294,7 @@ function skKeypad() {
   const k = (v, l, s, cls) => `<button data-skp="${v}" class="${cls || ''}">${l}${s ? `<i>${s}</i>` : ''}</button>`, dk = d => `<button data-skd="${d}" aria-pressed="${d === skPDir}">${ARROW[d]}<i>${DNAME[d]}</i></button>`;
   return `<div class="sk-disp" id="skDisp"></div><div class="kp2"><div class="kp">${['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.'].map(n => k(n, n)).join('')}${k('bs', '⌫')}${k("'", "'", 'FT')}${k('"', '"', 'IN')}${k('×', '×', 'BY')}</div>
   <div class="kp dir">${dk('UL')}${dk('U')}${dk('UR')}${dk('L')}<button data-skx="enter" class="ent">⏎<i>ENTER</i></button>${dk('R')}${dk('DL')}${dk('D')}${dk('DR')}</div></div>
-  <div class="kp ex">${k('∠', '∠', 'ANGLE')}${k('↱', '↱', 'TURN')}${k('↰', '↰', 'LEFT')}<button data-skx="bay" class="q">Bay<i>BAY</i></button><button data-skx="arc" class="q">◠<i>ARC</i></button><button data-skx="oct" class="q">⯃<i>OCT</i></button><button data-skx="circle" class="q">◯<i>CIRCLE</i></button><button data-skx="move" class="wide mv" aria-pressed="${skMoveOn}">✥ Move${skMoveOn ? ' is on: arrows jump to the next corner' : ' to the next point'}</button><button data-skx="undo" class="ur">↶<i>UNDO</i></button><button data-skx="cancel">✕<i>CANCEL</i></button><button data-skx="redo" class="ur">↷<i>REDO</i></button><button data-skx="close" class="pri wide">Close shape</button></div>`;
+  <div class="kp ex">${k('∠', '∠', 'ANGLE')}${k('↱', '↱', 'TURN')}${k('↰', '↰', 'LEFT')}<button data-skx="bay" class="q">Bay<i>BAY</i></button><button data-skx="arc" class="q">◠<i>ARC</i></button><button data-skx="oct" class="q">⯃<i>OCT</i></button><button data-skx="circle" class="q">◯<i>CIRCLE</i></button><button data-skx="kmore" class="kmb">More<i>ANGLE · ARC</i></button><button data-skx="move" class="wide mv" aria-pressed="${skMoveOn}">✥ Move${skMoveOn ? ' is on: arrows jump to the next corner' : ' to the next point'}</button><button data-skx="undo" class="ur">↶<i>UNDO</i></button><button data-skx="cancel">✕<i>CANCEL</i></button><button data-skx="redo" class="ur">↷<i>REDO</i></button><button data-skx="close" class="pri wide">Close shape</button></div>`;
 }
 function skTotals() {
   const S = sk(), t = glaTotals(cur), rows = [];
@@ -1305,10 +1348,11 @@ function skUI() {
   const S = sk(), box = $('#skBox'); if (!box) return;
   const fe = document.activeElement, typing = fe && fe.closest && fe.closest('#skSide') && /INPUT|SELECT/.test(fe.tagName);
   const floors = [...new Set([...S.shapes.filter(s => (s.bld || 'b1') === skBld).map(s => s.level), skFloor])].sort((a, b) => Object.keys(SKLV).indexOf(a) - Object.keys(SKLV).indexOf(b));
+  $('#skBldSel').hidden = S.blds.length < 2 && document.body.classList.contains('skfull');
   if (fe !== $('#skBldSel')) $('#skBldSel').innerHTML = S.blds.map(b => `<option value="${b.id}" ${b.id === skBld ? 'selected' : ''}>${esc(b.name)}</option>`).join('');
   if (fe !== $('#skFloorSel')) $('#skFloorSel').innerHTML = floors.map(v => `<option value="${v}" ${v === skFloor ? 'selected' : ''}>${SKLV[v]}</option>`).join('');
   for (const b of box.querySelectorAll('[data-sktool]')) b.setAttribute('aria-pressed', b.dataset.sktool === skTool);
-  $('#skHint').textContent = HINTS[skTool];
+  $('#skHint').textContent = HINTS[skTool]; { const g = $('#skGla'); if (g) g.textContent = 'GLA ' + glaTotals(cur).above.toLocaleString() + ' sf'; }
   if (!typing) { $('#skSide').innerHTML = skSidePanel() + skTotals() + skAnsiCard(); if (skTool === 'draw') skDisp(); }
   for (const b of box.querySelectorAll('[data-skx=undo]')) b.disabled = !skUndo.length;
   for (const b of box.querySelectorAll('[data-skx=redo]')) b.disabled = !skRedo.length;
@@ -1511,11 +1555,12 @@ function skPan(can) { /* one finger drags, two fingers pinch; a tap picks a wall
   };
   can.onpointercancel = e => { P.delete(e.pointerId); if (!P.size) g = null; else reset(); };
 }
+let skHide = false;
 function sketchView() {
   const ic = t => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${TICON[t]}"/></svg>`;
-  return `<div id="skBox" class="skx"><div class="sk-top"><select id="skBldSel" class="skp" aria-label="Building"></select><select id="skFloorSel" class="skp" aria-label="Floor"></select><button class="tb" data-skx="add">+ Add</button><span class="sp"></span><button class="tb ur" data-skx="undo">↶ Undo</button><button class="tb ur" data-skx="redo">↷ Redo</button></div>
+  return `<div id="skBox" class="skx${skHide ? ' skhide' : ''}"><div class="sk-top"><button class="tb skn" data-skx="back" aria-label="Back to the last tab">‹</button><select id="skBldSel" class="skp" aria-label="Building"></select><select id="skFloorSel" class="skp" aria-label="Floor"></select><button class="tb" data-skx="add">+ Add</button><span class="sp"></span><button class="tb ur" data-skx="undo" aria-label="Undo">↶<span class="w"> Undo</span></button><button class="tb ur" data-skx="redo" aria-label="Redo">↷<span class="w"> Redo</span></button><button class="tb pri skn" data-skx="done">Done</button></div>
   <div class="sk-main"><div class="sk-rail">${TOOLS.map(([t, l]) => `<button data-sktool="${t}" aria-pressed="false">${ic(t)}<span>${l}</span></button>`).join('')}</div>
-  <div class="sk-stage"><div class="sk-hint" id="skHint"></div><div class="sk-zoom"><button data-skx="zout" aria-label="Zoom out">−</button><span id="skZ">100%</span><button data-skx="zin" aria-label="Zoom in">+</button><button data-skx="fit">Fit</button></div><div class="sk-can" id="skCan"></div></div>
+  <div class="sk-stage"><div class="sk-hint" id="skHint"></div><div class="sk-zoom"><button data-skx="zout" aria-label="Zoom out">−</button><span id="skZ">100%</span><button data-skx="zin" aria-label="Zoom in">+</button><button data-skx="fit">Fit</button></div><div class="sk-can" id="skCan"></div><div class="sk-glab" id="skGla"></div><button class="sk-fold" data-skx="fold">${skHide ? 'Show keypad' : 'Hide keypad'}</button></div>
   <div class="sk-side" id="skSide"></div></div><div id="skSheetBox"></div></div>`;
 }
 function skBind() {
@@ -1540,6 +1585,10 @@ function skBind() {
     if (ds.skaddbld) { skSnap(); const n = S.blds.filter(x => x.type === ds.skaddbld).length + 1, id = 'b' + (Math.max(...S.blds.map(x => +x.id.slice(1) || 1)) + 1); S.blds.push({id, type: ds.skaddbld, name: ds.skaddbld + (n > 1 ? ' ' + n : '')}); skBld = id; skFloor = '1st'; skSheet = false; skTool = 'draw'; skSel = null; S.act = -1; skView = null; save(); toast('Draw the ' + ds.skaddbld.toLowerCase()); return skDraw(); }
     const x = ds.skx;
     if (x === 'add') { skSheet = true; return skUI(); }
+    if (x === 'back') return $('#prev').click();
+    if (x === 'kmore') { box.classList.toggle('kmore'); return; }
+    if (x === 'done') return $('#next').click();
+    if (x === 'fold') { skHide = !skHide; box.classList.toggle('skhide', skHide); b.textContent = skHide ? 'Show keypad' : 'Hide keypad'; return skCanvas(); }
     if (x === 'sheetx') { skSheet = false; return skUI(); }
     if (x === 'undo') return skHistory(true);
     if (x === 'redo') return skHistory(false);
@@ -1626,7 +1675,7 @@ function missing(c) {
 
 /* ---------- views ---------- */
 async function showList() {
-  cur = null; wakeOff(); location.hash = ''; toast.add = null; $('#formSel').hidden = true;
+  cur = null; wakeOff(); document.body.classList.remove('skfull'); location.hash = ''; toast.add = null; $('#formSel').hidden = true;
   const every = (await all('insp')).sort((a, b) => b.updated - a.updated), MONTH = 30 * 864e5;
   for (const c of every) if (c.deleted && Date.now() - c.deleted > MONTH) { for (const ph of await photosOf(c.id)) await tx('photos', 'readwrite', st => st.delete(ph.id)); await tx('insp', 'readwrite', st => st.delete(c.id)); }
   list = every.filter(c => !c.deleted); const gone = every.filter(c => c.deleted && Date.now() - c.deleted <= MONTH);
@@ -1731,6 +1780,7 @@ function render() {
   else if (s.custom === 'gla') h += glaView();
   else if (s.custom === 'photos') h += photoView(miss);
   else if (s.custom === 'finish') h += finishView();
+  document.body.classList.toggle('skfull', s.custom === 'gla');
   $('#view').innerHTML = h; setHH();
   $('#prev').disabled = sec === 0; $('#next').textContent = sec === L.length - 1 ? 'Done' : 'Next';
   bind(); window.scrollTo(0, 0);
@@ -2405,7 +2455,7 @@ async function restoreFrom(file) {
     const z = await unzip(file), j = z['backup.json'] ? JSON.parse(await unzipText(z['backup.json'])) : null;
     if (!j || j.app !== 'AppraisALL' || !Array.isArray(j.inspections)) return toast('That file isn\'t an AppraisALL backup');
     const have = new Map((await all('insp')).map(x => [x.id, x])), havePh = new Set((await all('photos')).map(x => x.id)); let ni = 0, np = 0;
-    for (const c of j.inspections) { const h = have.get(c.id); if (h && (h.updated || 0) >= (c.updated || 0)) continue; await tx('insp', 'readwrite', st => st.put(c)); ni++; }
+    for (let c of j.inspections) { const h = have.get(c.id); if (h && !h.deleted && (h.updated || 0) >= (c.updated || 0)) continue; if (h && h.deleted && !c.deleted && (h.updated || 0) >= (c.updated || 0)) c = {...h}, delete c.deleted; await tx('insp', 'readwrite', st => st.put(c)); ni++; }
     for (const m of j.photos || []) { if (havePh.has(m.id) || !z[m.file]) continue; const blob = new Blob([await unzipBlob(z[m.file])], {type: 'image/jpeg'}); await tx('photos', 'readwrite', st => st.put({id: m.id, inspId: m.inspId, label: m.label, blob, ts: m.ts, ...(m.sec ? {sec: m.sec} : {})})); np++; }
     toast(ni || np ? 'Restored ' + ni + ' inspection' + (ni === 1 ? '' : 's') + ' and ' + np + ' photo' + (np === 1 ? '' : 's') : 'Everything in that backup is already on this phone'); showList();
   } catch (e) { toast('Could not read that backup file'); }

@@ -61,7 +61,7 @@ textarea{min-height:140px;resize:vertical}
     <div class="brand" id="brand"><img src="icon-192.png" alt="" class="bmark">AppraisALL</div>
     <div class="hsub" id="hsub"></div>
     <select id="formSel" class="fsel" aria-label="Switch form" hidden></select>
-    <div class="save" id="save">Saved on phone</div>
+    <div class="save" id="save">Saved</div>
   </div>
   <nav class="tabs" id="tabs" hidden></nav>
 </header>
@@ -161,6 +161,15 @@ footer #next{background:var(--em);border-color:var(--em);color:var(--on-em);flex
 .tab{padding:8px 2px;font-size:13px;border-radius:10px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tab .dot{top:3px;right:3px}
 .tab .ts{display:none}
+.padd{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}.padd .big{margin:0;position:relative}.padd label.big{display:flex;align-items:center;justify-content:center;cursor:pointer;text-align:center}.padd input{position:absolute;width:1px;height:1px;opacity:0}
+.thumbs img[data-movp]{cursor:pointer}
+.pick{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+.pk{background:var(--bg);color:var(--ink);width:min(720px,100%);max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom))}
+.pkh{display:flex;align-items:center;gap:10px;position:sticky;top:-14px;background:var(--bg);padding:6px 0 10px;z-index:1}.pkh b{flex:1;font-size:18px}.pkh button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px;font-weight:700;color:var(--ink)}
+.pkn{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:6px}.pkn .big{margin:10px 0 0}
+.pkl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.pkl button{text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px;min-height:56px}.pkl b{display:block;font-size:14px}.pkl small{display:block;color:var(--mut);font-size:11.5px;margin-top:2px}
+@media (min-width:760px){.pick{align-items:center}.pk{border-radius:20px}}
 .bk{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 14px}
 .bk.due{border-color:#e98aa3;background:var(--pink)}
 .bk b{display:block;font-size:15px}.bk small{display:block;color:var(--mut);font-size:12.5px;line-height:1.35;margin-top:2px}
@@ -197,7 +206,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 #camLast{position:absolute;left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));width:76px;height:76px;object-fit:cover;border-radius:12px;border:2px solid #fff}
 #camLast:not([src]){display:none}
 .camBar{display:grid;grid-template-columns:1fr auto 1fr;grid-template-areas:"lab lab lab" "x shot nx" "lib lib lib";align-items:center;gap:10px 12px;padding:10px 16px calc(12px + env(safe-area-inset-bottom))}
-.camL{grid-area:lab;text-align:center;min-width:0}.camL b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.camL small{display:block;color:#c9ced3;font-size:13px}
+.camL{grid-area:lab;text-align:center;min-width:0}#camT{display:block;margin:0 auto;max-width:100%;background:none;border:0;color:#fff;font-weight:800;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-decoration:underline dotted;text-underline-offset:4px}.camL small{display:block;color:#c9ced3;font-size:13px}
 #camX{grid-area:x;justify-self:start}#camNext{grid-area:nx;justify-self:end;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #camX,#camNext{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:12px;padding:10px 14px;font-weight:700;min-height:46px;font-size:15px}
 #camShot{grid-area:shot;width:76px;height:76px;border-radius:50%;border:5px solid #c9ced3;background:#fff;padding:0}
@@ -205,7 +214,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 .camLib{grid-area:lib;justify-self:center;font-size:13px;color:#c9ced3;text-decoration:underline;padding:4px 8px;position:relative}
 .camLib input{position:absolute;width:1px;height:1px;opacity:0}
 #cam.err .camL small{color:#ffb4c6}#cam.err .camLib{font-size:16px;color:#fff;background:rgba(255,255,255,.16);border-radius:12px;padding:10px 16px;text-decoration:none}
-@media (orientation:landscape){#cam{flex-direction:row}.camBar{grid-template-columns:auto;grid-template-areas:"lab" "x" "shot" "nx" "lib";grid-template-rows:auto auto 1fr auto auto;width:min(230px,30vw);height:100%;justify-items:center;padding:calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) 12px}#camX,#camNext{justify-self:stretch}.camL b{white-space:normal}}
+@media (orientation:landscape){#cam{flex-direction:row}.camBar{grid-template-columns:auto;grid-template-areas:"lab" "x" "shot" "nx" "lib";grid-template-rows:auto auto 1fr auto auto;width:min(230px,30vw);height:100%;justify-items:center;padding:calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) 12px}#camX,#camNext{justify-self:stretch}#camT{white-space:normal}}
 @media (min-width:1100px) and (min-height:560px){.tabs{display:flex}.tab{text-align:left;padding:12px 14px;font-size:16px}}
 </style>
 <style>
@@ -285,7 +294,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 </style>
 <footer id="foot" hidden><button id="prev">Back</button><button id="next">Next</button></footer>
 <div id="cam" hidden><video id="camV" playsinline autoplay muted></video><img id="camLast" alt="">
-<div class="camBar"><div class="camL"><b id="camT"></b><small id="camN"></small></div><button id="camX">Close</button><button id="camShot" aria-label="Take photo"></button><button id="camNext">Next</button><label class="camLib">iPhone camera<input type="file" accept="image/*" capture="environment" id="camFile"></label></div></div>
+<div class="camBar"><div class="camL"><button id="camT" aria-label="Change where this photo goes"></button><small id="camN"></small></div><button id="camX">Close</button><button id="camShot" aria-label="Take photo"></button><button id="camNext">Next</button><label class="camLib">iPhone camera<input type="file" accept="image/*" capture="environment" id="camFile"></label></div></div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -897,14 +906,14 @@ function blank() {
     d: {inspDate: today(), form: 'UAD 3.6', ptype: 'Detached', scope: 'Interior and exterior', software: 'apprAIz', levels: 1, units: 1, kitchens: 1, stories: 1, atticL: ['Scuttle'], atticEx: 'Yes', atticObs: 'No', outdoor: ['Porch'], amLiv: {m: ['Porch']}, zoneComp: 'Legal'}, areas: []};
 }
 let saveT;
-async function saveNow() { if (!cur) return; clearTimeout(saveT); try { await tx('insp', 'readwrite', s => s.put(cur)); $('#save').textContent = 'Saved on phone'; } catch (e) { $('#save').textContent = 'Not saved!'; } }
+async function saveNow() { if (!cur) return; clearTimeout(saveT); try { await tx('insp', 'readwrite', s => s.put(cur)); $('#save').textContent = 'Saved'; } catch (e) { $('#save').textContent = 'Not saved!'; } }
 addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
 function save() {
   cur.updated = Date.now();
   try { const ks = SHOTS(cur).map(x => x.k); if (save.id === cur.id && save.ks) { const nw = SHOTS(cur).filter(x => !save.ks.includes(x.k)); if (nw.length && document.querySelector('#skCan')) { toast.add = {msg: 'Added to Photos: ' + nw.map(x => capOf(x, isAz())).join(', '), until: Date.now() + 3500}; setTimeout(() => toast(''), 40); } } save.ks = ks; save.id = cur.id; } catch (e) {}
   $('#save').textContent = 'Saving…';
   clearTimeout(saveT);
-  const c = cur; saveT = setTimeout(async () => { try { await tx('insp', 'readwrite', s => s.put(c)); $('#save').textContent = 'Saved on phone'; } catch (e) { $('#save').textContent = 'Not saved!'; } }, 120);
+  const c = cur; saveT = setTimeout(async () => { try { await tx('insp', 'readwrite', s => s.put(c)); $('#save').textContent = 'Saved'; } catch (e) { $('#save').textContent = 'Not saved!'; } }, 120);
 }
 function toast(m) { const t = $('#toast'), a = toast.add && toast.add.until > Date.now() ? toast.add.msg : ''; t.textContent = [m, a].filter(Boolean).join(' · '); t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2600); }
 
@@ -1621,15 +1630,15 @@ function render() {
 function glaView() { return sketchView(); }
 function photoView(miss) {
   const az = isAz(), list = SHOTS(cur), keys = new Set(list.map(x => x.k));
-  for (const p of pics) if (!keys.has(p.label)) { keys.add(p.label); list.push({k: p.label, t: p.label.toUpperCase(), a: p.label, s: PSEC.sup}); }
+  for (const p of pics) if (!keys.has(p.label)) { keys.add(p.label); list.push({k: p.label, t: p.label.toUpperCase(), a: p.label, s: p.sec || PSEC.sup}); }
   const grp = k => /^(Front|Rear|Left side|Right side|Street|Street 2)$/.test(k) ? 0 : /^(Smoke detector|CO detector|Water heater)$/.test(k) ? 2 : /^ADU/.test(k) ? 4 : /^(Damage|Other)$/.test(k) ? 5 : /^(Living room|Family room|Dining room|Kitchen|Nook|Bedroom |Bath |Half bath |Laundry|Office|Den|Bonus|Foyer|Utility|Storage|Room: |Area: |Basement|Attic|Fireplace)/.test(k) ? 1 : 3;
   const GN = ['Exterior and street', 'Interior (rooms and areas on the sketch)', 'Smoke, CO and water heater', 'Outdoor, amenities, garage and systems', 'ADU', 'Deficiencies and other'];
   const box = sl => {
     const mine = pics.filter(p => p.label === sl.k), m = miss.has('ph:' + sl.k);
-    return `<div class="shot ${mine.length ? 'has' : ''} ${m ? 'miss' : ''}"><b>${esc(capOf(sl, az))}</b><small>${esc((sl.h ? sl.h + '. ' : '') + (az ? sl.s : sl.req ? 'Required' : 'Optional'))}</small><div class="thumbs">${mine.map(p => `<span><img alt="" src="${thumb(p)}"><button data-delp="${esc(p.id)}" aria-label="Delete photo">✕</button><button class="rot" data-rotp="${esc(p.id)}" aria-label="Turn photo">↻</button></span>`).join('')}</div>
+    return `<div class="shot ${mine.length ? 'has' : ''} ${m ? 'miss' : ''}"><b>${esc(capOf(sl, az))}</b><small>${esc((sl.h ? sl.h + '. ' : '') + (az ? sl.s : sl.req ? 'Required' : 'Optional'))}</small><div class="thumbs">${mine.map(p => `<span><img alt="Tap to move" data-movp="${esc(p.id)}" src="${thumb(p)}"><button data-delp="${esc(p.id)}" aria-label="Delete photo">✕</button><button class="rot" data-rotp="${esc(p.id)}" aria-label="Turn photo">↻</button></span>`).join('')}</div>
       ${CAM ? `<button class="take" data-cam="${esc(sl.k)}">${mine.length ? '+ Another' : 'Take photo'}</button><label class="lib">Library<input type="file" accept="image/*" multiple data-shot="${esc(sl.k)}"></label>` : `<label>${mine.length ? '+ Another' : 'Take photo'}<input type="file" accept="image/*" capture="environment" data-shot="${esc(sl.k)}"></label>`}</div>`;
   };
-  return `<p class="note">Labels match ${az ? 'apprAIz (UAD 3.6 photo types, with the section each goes in)' : 'Titan'}. To switch, change "Finish in" on the Job tab. Rooms you label on the sketch get their own box. Required shots show pink until taken.</p>` +
+  return `<div class="padd"><button class="big" id="phAdd">＋ Add a photo</button><label class="big ghost">＋ From library<input type="file" accept="image/*" multiple id="phLib"></label></div><p class="note">Pick any box, or make up your own label and section. Tap a photo to move it to another box.</p><p class="note">Labels match ${az ? 'apprAIz (UAD 3.6 photo types, with the section each goes in)' : 'Titan'}. To switch, change "Finish in" on the Job tab. Rooms you label on the sketch get their own box. Required shots show pink until taken.</p>` +
     GN.map((g, gi) => { const L = list.filter(sl => grp(sl.k) === gi); return L.length ? `<h3 class="phh">${g}</h3><div class="ph">${L.map(box).join('')}</div>` : ''; }).join('');
 }
 function thumb(p) { if (!p._u) { p._u = URL.createObjectURL(p.blob); urls.push(p._u); } return p._u; }
@@ -1858,6 +1867,9 @@ function bind() {
   for (const i of document.querySelectorAll('input[data-shot]')) i.onchange = async () => { for (const f of i.files) await addPhoto(f, i.dataset.shot); render(); };
   for (const b of document.querySelectorAll('[data-cam]')) b.onclick = () => camOpen(b.dataset.cam);
   for (const b of document.querySelectorAll('[data-rotp]')) b.onclick = () => rotPhoto(b.dataset.rotp);
+  for (const b of document.querySelectorAll('[data-movp]')) b.onclick = () => movePhoto(b.dataset.movp);
+  const pa = $('#phAdd'); if (pa) pa.onclick = async () => { const r = await pickDest('Where does this photo go?'); if (!r) return; if (CAM) camOpen(r.k, r.sec); else { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.capture = 'environment'; i.onchange = async () => { for (const f of i.files) await addPhoto(f, r.k, r.sec); render(); }; i.click(); } };
+  const pl = $('#phLib'); if (pl) pl.onchange = async () => { const fs = [...pl.files]; if (!fs.length) return; const r = await pickDest('Where do ' + (fs.length > 1 ? 'these ' + fs.length + ' photos' : 'this photo') + ' go?'); if (!r) return; for (const f of fs) await addPhoto(f, r.k, r.sec); render(); };
   for (const b of document.querySelectorAll('[data-delp]')) b.onclick = async () => { await tx('photos', 'readwrite', s => s.delete(b.dataset.delp)); pics = pics.filter(p => p.id !== b.dataset.delp); render(); };
   for (const b of document.querySelectorAll('[data-gm]')) b.onclick = () => { glaMode = b.dataset.gm; render(); };
   skBind();
@@ -1884,26 +1896,55 @@ async function upright(blob, turn) {
   g.drawImage(src, 0, 0, W, H);
   return await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
 }
-async function addPhoto(file, label) {
+async function addPhoto(file, label, sec) {
   let blob = file;
   try { blob = await upright(file) || file; } catch (e) { blob = file; }
-  await storePhoto(blob, label);
+  await storePhoto(blob, label, sec);
 }
-async function storePhoto(blob, label) {
-  const p = {id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), inspId: cur.id, label, blob, ts: Date.now()};
+async function storePhoto(blob, label, sec) {
+  const p = {id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), inspId: cur.id, label, blob, ts: Date.now()}; if (sec) p.sec = sec;
   await tx('photos', 'readwrite', s => s.put(p)); pics.push(p); save(); const sl = SHOTS(cur).find(x => x.k === label); toast((sl ? capOf(sl, isAz()) : label) + ' saved');
   return p;
 }
+/* where a photo goes: any box on the list, or a label and section you make up */
+const PSECS = ['Dwelling Exterior', 'Unit Interior', 'Site', 'Vehicle Storage', 'Subject Property Amenities', 'Outbuilding', 'Energy Efficient and Green Features', 'Disaster Mitigation', 'Supplemental Information'];
+function pickDest(title) {
+  return new Promise(res => {
+    const az = isAz(), L = SHOTS(cur), have = new Set(L.map(x => x.k));
+    for (const p of pics) if (!have.has(p.label)) { have.add(p.label); L.push({k: p.label, t: p.label, a: p.label, s: p.sec || PSEC.sup}); }
+    let sec = 'Supplemental Information';
+    const el = document.createElement('div'); el.className = 'pick';
+    el.innerHTML = `<div class="pk"><div class="pkh"><b>${esc(title)}</b><button data-x>Cancel</button></div>
+      <div class="pkn"><input class="inp" id="pkName" placeholder="Your own label, e.g. Water stain at ceiling"><div class="sub">Section</div><div class="chips dense">${PSECS.map(x => `<button class="chip" data-sec="${esc(x)}" aria-pressed="${x === sec}">${esc(x)}</button>`).join('')}</div><button class="big" data-new>Use my label</button></div>
+      <div class="sub">Or pick a box</div><div class="pkl">${L.map(x => `<button data-k="${esc(x.k)}"><b>${esc(capOf(x, az))}</b><small>${esc(x.s)}</small></button>`).join('')}</div></div>`;
+    document.body.appendChild(el); document.body.style.overflow = 'hidden';
+    const done = r => { el.remove(); if ($('#cam').hidden) document.body.style.overflow = ''; res(r); };
+    el.onclick = e => {
+      const b = e.target.closest('button'); if (!b) { if (e.target === el) done(null); return; }
+      if (b.dataset.x !== undefined) return done(null);
+      if (b.dataset.sec) { sec = b.dataset.sec; for (const c of el.querySelectorAll('[data-sec]')) c.setAttribute('aria-pressed', c.dataset.sec === sec); return; }
+      if (b.dataset.new !== undefined) { const n = el.querySelector('#pkName').value.trim(); if (!n) { el.querySelector('#pkName').focus(); return toast('Type the label first'); } return done({k: n, sec}); }
+      if (b.dataset.k) done({k: b.dataset.k});
+    };
+  });
+}
+async function movePhoto(id) {
+  const p = pics.find(x => x.id === id); if (!p) return;
+  const r = await pickDest('Move this photo to…'); if (!r || (r.k === p.label && !r.sec)) return;
+  p.label = r.k; if (r.sec) p.sec = r.sec; else delete p.sec;
+  await tx('photos', 'readwrite', s => s.put({id: p.id, inspId: p.inspId, label: p.label, blob: p.blob, ts: p.ts, ...(p.sec ? {sec: p.sec} : {})}));
+  save(); render(); const sl = SHOTS(cur).find(x => x.k === p.label); toast('Moved to ' + (sl ? capOf(sl, isAz()) : p.label));
+}
 async function rotPhoto(id) {
   const p = pics.find(x => x.id === id); if (!p) return;
-  try { const b = await upright(p.blob, true); if (!b) return; p.blob = b; if (p._u) { URL.revokeObjectURL(p._u); delete p._u; } await tx('photos', 'readwrite', s => s.put({id: p.id, inspId: p.inspId, label: p.label, blob: p.blob, ts: p.ts})); save(); render(); } catch (e) { toast('Could not turn that photo'); }
+  try { const b = await upright(p.blob, true); if (!b) return; p.blob = b; if (p._u) { URL.revokeObjectURL(p._u); delete p._u; } await tx('photos', 'readwrite', s => s.put({id: p.id, inspId: p.inspId, label: p.label, blob: p.blob, ts: p.ts, ...(p.sec ? {sec: p.sec} : {})})); save(); render(); } catch (e) { toast('Could not turn that photo'); }
 }
 
 /* ---------- in-app camera: its screen turns with the phone (folded, unfolded, portrait or landscape) and the photo is saved the way you framed it ---------- */
 const CAM = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-let camStream = null, camKey = null;
-async function camOpen(key) {
-  camKey = key; const box = $('#cam'); box.hidden = false; box.classList.remove('err'); document.body.style.overflow = 'hidden'; camLabel();
+let camStream = null, camKey = null, camSec = '';
+async function camOpen(key, sec) {
+  camKey = key; camSec = sec || ''; const box = $('#cam'); box.hidden = false; box.classList.remove('err'); document.body.style.overflow = 'hidden'; camLabel();
   try {
     if (!camStream || !camStream.active) camStream = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, width: {ideal: 2560}, height: {ideal: 1920}}});
     const v = $('#camV'); v.srcObject = camStream; await v.play().catch(() => {});
@@ -1922,7 +1963,7 @@ function camNextKey() {
 }
 function camLabel() {
   const L = SHOTS(cur), sl = L.find(x => x.k === camKey) || {t: camKey, a: camKey}, n = pics.filter(p => p.label === camKey).length, nx = camNextKey();
-  $('#camT').textContent = capOf(sl, isAz());
+  $('#camT').textContent = capOf(sl, isAz()) + ' ▾';
   if (!$('#cam').classList.contains('err')) $('#camN').textContent = n ? n + ' taken' : 'Frame it and tap the white button';
   $('#camNext').textContent = nx ? 'Next: ' + capOf(L.find(x => x.k === nx), isAz()) : 'All done';
   $('#camNext').dataset.k = nx || '';
@@ -1933,12 +1974,13 @@ async function camSnap() {
   cv.width = Math.round(w * sc); cv.height = Math.round(h * sc); cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
   const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85)); if (!blob) return;
   v.classList.remove('flash'); void v.offsetWidth; v.classList.add('flash');
-  const p = await storePhoto(blob, camKey); $('#camLast').src = thumb(p); camLabel();
+  const p = await storePhoto(blob, camKey, camSec); $('#camLast').src = thumb(p); camLabel();
 }
 $('#camShot').onclick = camSnap;
 $('#camX').onclick = camClose;
-$('#camNext').onclick = () => { const k = $('#camNext').dataset.k; if (!k) return camClose(); camKey = k; $('#camLast').removeAttribute('src'); camLabel(); };
-$('#camFile').onchange = async () => { const i = $('#camFile'); for (const f of i.files) await addPhoto(f, camKey); i.value = ''; camLabel(); };
+$('#camNext').onclick = () => { const k = $('#camNext').dataset.k; if (!k) return camClose(); camKey = k; camSec = ''; $('#camLast').removeAttribute('src'); camLabel(); };
+$('#camFile').onchange = async () => { const i = $('#camFile'); for (const f of i.files) await addPhoto(f, camKey, camSec); i.value = ''; camLabel(); };
+$('#camT').onclick = async () => { const r = await pickDest('Where does this photo go?'); if (r) { camKey = r.k; camSec = r.sec || ''; $('#camLast').removeAttribute('src'); camLabel(); } };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && !$('#cam').hidden) camClose(); });
 
 /* ---------- package for Claude: zip with inspection.json, summary.txt, photos ---------- */
@@ -1994,7 +2036,7 @@ async function sendPkg() {
   const files = [], meta = [];
   let n = 1;
   const az = isAz(), SL = SHOTS(cur), idx = k => { const i = SL.findIndex(x => x.k === k); return i < 0 ? 999 : i; };
-  for (const p of [...pics].sort((a, b) => idx(a.label) - idx(b.label) || a.ts - b.ts)) { const sl = SL.find(x => x.k === p.label) || {t: p.label.toUpperCase(), a: p.label, s: PSEC.sup}, cap = capOf(sl, az), nm = 'photos/' + String(n++).padStart(2, '0') + '-' + cap.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.jpg'; files.push({name: nm, data: new Uint8Array(await p.blob.arrayBuffer())}); meta.push({file: nm, box: p.label, caption: cap, titanCaption: sl.t, appraizType: sl.a, appraizSection: sl.s, taken: new Date(p.ts).toISOString()}); }
+  for (const p of [...pics].sort((a, b) => idx(a.label) - idx(b.label) || a.ts - b.ts)) { const sl = SL.find(x => x.k === p.label) || {t: p.label.toUpperCase(), a: p.label, s: p.sec || PSEC.sup}, cap = capOf(sl, az), nm = 'photos/' + String(n++).padStart(2, '0') + '-' + cap.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.jpg'; files.push({name: nm, data: new Uint8Array(await p.blob.arrayBuffer())}); meta.push({file: nm, box: p.label, caption: cap, titanCaption: sl.t, appraizType: sl.a, appraizSection: sl.s, taken: new Date(p.ts).toISOString()}); }
   const json = {app: 'AppraisALL', version: 1, id: cur.id, status: cur.status, created: cur.created, updated: cur.updated, form: {name: F(d), uad: is36(d) ? '3.6' : '2.6', exteriorOnly: extOnly(d), sections: formFields(d).map(b => ({section: b.section, fields: b.rows.filter(r => !r.head).map(r => ({label: r.label, path: r.path, value: r.value}))}))}, roomsByLevel: roomsByLevel(cur), titan: {fields: titanOps(cur), note: 'For the AppraisALL Fill button in Titan (1004 / 2055 UAD field names)'}, answers: d, areas: cur.areas.map(a => ({...a, sf: Math.round(areaSf(a))})), gla: {aboveGrade: t.above, basement: t.bsmt, other: Object.fromEntries(Object.entries(t.other).map(([k, v]) => [k, Math.round(v)]))}, sketch: cur.sketch && cur.sketch.shapes.length ? {units: 'feet', standard: 'ANSI Z765-2021', buildings: cur.sketch.blds, doorsAndWindows: cur.sketch.doors, symbolsAndStairs: cur.sketch.items, measuredTo: skMeas() + ' walls', axes: 'x to the right, y down; walls walked in order from start', labels: cur.sketch.labels || [], ansiCheck: skAnsi().map(([c, tx]) => ({status: c, text: tx})), shapes: cur.sketch.shapes.map(sh => ({id: sh.id, building: bldOf(cur.sketch, sh.bld).name, name: skName(sh), kind: sh.kind, level: SKLV[sh.level], category: skCat(sh), ceiling: sh.ceil || 'ok', sqftOver7ft: sh.over7 || null, sqftUnder5ft: sh.under5 || null, connected: sh.conn !== false, closed: !!sh.closed, sf: Math.round(skArea(sh)), netSf: Math.round(skNet(sh)), cutOuts: skCutsOf(sh).map(x => x.id), calculations: skCalc(sh).map(q => q.txt), wallsMissBy: r2(skGap(sh)), start: sh.start, walls: sh.walls, points: skPts(sh).map(q => [r2(q[0]), r2(q[1])])}))} : null, photos: meta, missing: missing(cur).map(x => x.label)};
   if (cur.sketch) for (const b of sk().blds) for (const lv of Object.keys(SKLV)) { const x = skExport(lv, b.id); if (!x) continue; files.push({name: 'sketch-' + x.name + '.svg', data: enc.encode(x.svg)}); const png = await svgPng(x.svg, x.W, x.H); if (png) files.push({name: 'sketch-' + x.name + '.png', data: png}); }
   files.unshift({name: 'summary.txt', data: enc.encode(summary())}, {name: 'inspection.json', data: enc.encode(JSON.stringify(json, null, 2))});
@@ -2041,7 +2083,7 @@ const unzipBlob = async en => en.method === 8 ? await new Response(en.blob.strea
 async function backupAll() {
   const ins = await all('insp'), ph = await all('photos'); if (!ins.length) return toast('Nothing to back up yet');
   toast('Packing ' + ins.length + ' inspection' + (ins.length > 1 ? 's' : '') + ' and ' + ph.length + ' photos…');
-  const meta = ph.map(x => ({id: x.id, inspId: x.inspId, label: x.label, ts: x.ts, file: 'photos/' + x.id + '.jpg'}));
+  const meta = ph.map(x => ({id: x.id, inspId: x.inspId, label: x.label, sec: x.sec, ts: x.ts, file: 'photos/' + x.id + '.jpg'}));
   const entries = [{name: 'backup.json', data: new TextEncoder().encode(JSON.stringify({app: 'AppraisALL', kind: 'backup', version: 1, created: new Date().toISOString(), inspections: ins, photos: meta}))}, ...ph.map(x => ({name: 'photos/' + x.id + '.jpg', blob: x.blob}))];
   const d = new Date(), stamp = today() + ' ' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
   bkReady = new File([await zipBlobs(entries)], 'AppraisALL backup ' + stamp + '.zip', {type: 'application/zip'});
@@ -2060,7 +2102,7 @@ async function restoreFrom(file) {
     if (!j || j.app !== 'AppraisALL' || !Array.isArray(j.inspections)) return toast('That file isn\'t an AppraisALL backup');
     const have = new Map((await all('insp')).map(x => [x.id, x])), havePh = new Set((await all('photos')).map(x => x.id)); let ni = 0, np = 0;
     for (const c of j.inspections) { const h = have.get(c.id); if (h && (h.updated || 0) >= (c.updated || 0)) continue; await tx('insp', 'readwrite', st => st.put(c)); ni++; }
-    for (const m of j.photos || []) { if (havePh.has(m.id) || !z[m.file]) continue; const blob = new Blob([await unzipBlob(z[m.file])], {type: 'image/jpeg'}); await tx('photos', 'readwrite', st => st.put({id: m.id, inspId: m.inspId, label: m.label, blob, ts: m.ts})); np++; }
+    for (const m of j.photos || []) { if (havePh.has(m.id) || !z[m.file]) continue; const blob = new Blob([await unzipBlob(z[m.file])], {type: 'image/jpeg'}); await tx('photos', 'readwrite', st => st.put({id: m.id, inspId: m.inspId, label: m.label, blob, ts: m.ts, ...(m.sec ? {sec: m.sec} : {})})); np++; }
     toast(ni || np ? 'Restored ' + ni + ' inspection' + (ni === 1 ? '' : 's') + ' and ' + np + ' photo' + (np === 1 ? '' : 's') : 'Everything in that backup is already on this phone'); showList();
   } catch (e) { toast('Could not read that backup file'); }
 }

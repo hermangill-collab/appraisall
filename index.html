@@ -1577,15 +1577,25 @@ function skAddWall(a, w) {
 }
 function skHeading(a) { const w = a && a.walls[a.walls.length - 1]; return w ? (w.ang != null ? w.ang : DANG[w.dir]) : 0; }
 const angWall = (len, ang) => { ang = ((ang % 360) + 360) % 360; const d = Object.keys(DANG).find(k => Math.abs(DANG[k] - ang) < 0.01); return d ? {dir: d, len: r2(len)} : {ang: r2(ang), len: r2(len)}; };
+/* move the point, say how far it went, and pan the drawing so the point stays on screen when zoomed in */
+const DWORD = {UL: 'northwest', U: 'north', UR: 'northeast', L: 'west', R: 'east', DL: 'southwest', D: 'south', DR: 'southeast'};
+function skJump(q) {
+  const c = skCursor(), dist = c ? Math.hypot(q[0] - c[0], q[1] - c[1]) : 0; skSetCur(q); save();
+  const can = $('#skCan');
+  if (skView && can) { const cw = can.clientWidth || 360, ch = can.clientHeight || 320, k = Math.max(skView[2] / cw, skView[3] / ch), W = cw * k, H = ch * k, x0 = skView[0] + skView[2] / 2 - W / 2, y0 = skView[1] + skView[3] / 2 - H / 2;
+    if (q[0] < x0 + W * 0.12 || q[0] > x0 + W * 0.88 || q[1] < y0 + H * 0.15 || q[1] > y0 + H * 0.85) skView = [q[0] - skView[2] / 2, q[1] - skView[3] / 2, skView[2], skView[3]]; }
+  if (dist) toast('Moved ' + ft(dist) + ' ft ' + (DWORD[skPDir] || ''));
+  return skDraw();
+}
 function skDir(d) {
   if (skMoveOn && !(parseLen(skBuf) > 0)) {
     const o = skOpen(); if (o && o.walls.length) return toast('Close or cancel this outline before moving');
     const q = skNextPoint(d); if (!q) return toast('No corner that way. Type a distance and press Enter to move.');
-    skSetCur(q); save(); return skDraw();
+    skPDir = d; return skJump(q);
   }
   /* nothing typed and not in the middle of an outline: the arrow moves the cursor to the next corner or wall that way */
   if (!skMoveOn && !(parseLen(skBuf) > 0) && !/[×∠↱↰]/.test(skBuf)) {
-    const o = skOpen(); if (!(o && o.walls.length)) { const q = skNextPoint(d); skPDir = d; if (!q) { toast('No corner or wall that way'); return skDraw(); } skSetCur(q); save(); return skDraw(); }
+    const o = skOpen(); if (!(o && o.walls.length)) { const q = skNextPoint(d); skPDir = d; if (!q) { toast('No corner or wall that way'); return skDraw(); } return skJump(q); }
   }
   skPDir = d;
   for (const b of document.querySelectorAll('#skBox [data-skd]')) b.setAttribute('aria-pressed', b.dataset.skd === d);

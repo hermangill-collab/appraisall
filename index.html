@@ -142,7 +142,7 @@ footer #next{background:var(--em);border-color:var(--em);color:var(--on-em);flex
   .sk-can{height:min(48vh,640px)}
   .sk-pad .k button{min-height:56px}
 }
-@media (min-width:860px) and (min-height:560px){
+@media (min-width:1100px) and (min-height:560px){
   .tabs{position:fixed;left:0;top:var(--hh,64px);bottom:0;width:160px;flex-direction:column;flex-wrap:nowrap;overflow-y:auto;margin:0;padding:12px 10px calc(20px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));background:#0b0c0d;border-right:2px solid #3a3f45;gap:6px;scroll-snap-type:none}
   .tab{text-align:left;border-radius:12px;padding:12px 14px;font-size:16px}
   body:has(#tabs:not([hidden])) main{margin-left:160px;max-width:1200px}
@@ -161,7 +161,8 @@ footer #next{background:var(--em);border-color:var(--em);color:var(--on-em);flex
 body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 .toast{bottom:calc(20px + env(safe-area-inset-bottom))!important}
 @media (min-width:600px) and (min-height:560px){.tab{font-size:15px;padding:9px 4px}}
-@media (min-width:860px) and (min-height:560px){.tabs{display:flex}.tab{text-align:left;padding:12px 14px;font-size:16px}}
+@media (min-width:760px){.tabs{grid-template-columns:repeat(10,minmax(0,1fr))}.tab{font-size:13px;padding:9px 0}}
+@media (min-width:1100px) and (min-height:560px){.tabs{display:flex}.tab{text-align:left;padding:12px 14px;font-size:16px}}
 </style>
 <style>
 /* sketch editor */
@@ -184,13 +185,13 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 .sk-side{display:flex;flex-direction:column;gap:8px;min-width:0}
 .sk-side .card{margin:0}
 .sk-side .card>b{display:block;margin-bottom:6px}
-.sk-disp{margin:0}
+.sk-disp{margin:0}.sk-disp .dn{font-size:16px;background:#e0306f;color:#fff;border-radius:8px;padding:1px 6px;vertical-align:middle}
 .kp2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
 .kp.ex{grid-template-columns:repeat(3,1fr);margin-top:8px}
 .kp button{min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:20px;font-weight:700;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .kp button i{font-style:normal;font-size:9px;font-weight:700;color:var(--mut);letter-spacing:.04em}
-.kp.dir button{background:var(--em2)}
+.kp.dir button{background:var(--em2)}.kp.dir button[aria-pressed=true]{background:#e0306f;color:#fff;border-color:#e0306f}.kp.dir button[aria-pressed=true] i{color:#fff}
 .kp .ent{background:var(--em)!important;color:var(--on-em)}.kp .ent i{color:inherit}
 .kp.ex button{font-size:16px}
 .kp .wide{grid-column:span 3;min-height:48px;font-size:16px}
@@ -226,7 +227,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
   .sk-rail{grid-template-columns:1fr;position:sticky;top:calc(var(--hh,64px) + 8px)}
   .sk-rail button{padding:8px 0}
   .sk-stage{position:sticky;top:calc(var(--hh,64px) + 8px)}
-  .skx .sk-can{height:calc(100dvh - var(--hh,64px) - 90px);min-height:340px}
+  .skx .sk-can{height:auto;aspect-ratio:4/3;max-height:calc(100dvh - var(--hh,64px) - 90px);min-height:300px}
 }
 </style>
 <style>
@@ -493,7 +494,7 @@ const DANG = {R: 0, DR: 45, D: 90, DL: 135, L: 180, UL: 225, U: 270, UR: 315};
 const DNAME = {UL: 'NW', U: 'N', UR: 'NE', L: 'W', R: 'E', DL: 'SW', D: 'S', DR: 'SE'};
 const DOORS = {Door: 3, 'Sliding door': 6, Window: 3, Opening: 4, 'Garage door': 16};
 const ADDAREAS = [['Garage', 'Garage'], ['Carport', 'Carport'], ['Porch', 'Porch'], ['Patio', 'Patio'], ['Deck', 'Deck'], ['Balcony', 'Balcony'], ['Open to below', 'Open to below'], ['Unfinished', 'Unfinished area'], ['Room', 'Interior walls (room)']];
-let skTool = 'select', skFloor = '1st', skBld = 'b1', skDoor = 'Door', skRoom = 'Bedroom', skRoomQ = '', skNote = '', skUndo = [], skRedo = [], skSheet = false;
+let skPDir = null, skTool = 'select', skFloor = '1st', skBld = 'b1', skDoor = 'Door', skRoom = 'Bedroom', skRoomQ = '', skNote = '', skUndo = [], skRedo = [], skSheet = false;
 const skLevel = () => skFloor;
 const bldOf = (S, id) => (S.blds || []).find(b => b.id === id) || {id: 'b1', type: 'Main dwelling', name: 'Main dwelling'};
 const onFloor = sh => sh.level === skFloor && (sh.bld || 'b1') === skBld;
@@ -553,6 +554,7 @@ function skBody(o) {
     let tr = ''; for (let j = 1; j < 10; j++) tr += `M0 ${j}H3.5`;
     sym += `<g transform="translate(${it.x} ${it.y}) rotate(${it.rot || 0}) translate(-1.75 -5)"><rect width="3.5" height="10" fill="#fff" stroke="#0b0c0d" stroke-width="1.5" vector-effect="non-scaling-stroke"/><path d="${tr}" stroke="#5c6268" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="M1.75 9V1.2M1.1 2.2L1.75 1.2 2.4 2.2" fill="none" stroke="#0b0c0d" stroke-width="1.5" vector-effect="non-scaling-stroke"/></g>`;
   }
+  if (!o.exp && skTool === 'draw' && skPDir) { const a = skOpen(), st = a ? skPts(a).slice(-1)[0] : null; if (st) { const L = parseLen(skBuf), n = L > 0 ? L : 3, g = DANG[skPDir] * Math.PI / 180, e2 = [st[0] + Math.cos(g) * n, st[1] + Math.sin(g) * n]; front += `<line x1="${st[0]}" y1="${st[1]}" x2="${e2[0]}" y2="${e2[1]}" stroke="#e0306f" stroke-width="3" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/>`; } }
   for (const L of S.labels) if (L.level === o.level && (L.bld || 'b1') === o.bld) front += `<text x="${L.x}" y="${L.y}" font-size="${L.note ? fs * 0.95 : fs * 1.15}" font-style="italic" font-weight="${L.note ? 400 : 500}" fill="${L.note ? '#5c6268' : '#0b0c0d'}" ${T}>${esc(L.t)}</text>`;
   return grid + back + sym + dots + front;
 }
@@ -573,10 +575,11 @@ const HINTS = {select: 'Select: tap a wall or an area', draw: 'Draw: tap each co
 function skDisp() {
   const el = $('#skDisp'); if (!el) return;
   const S = sk(), a = S.shapes[S.act], open = a && !a.closed && onFloor(a), len = parseLen(skBuf);
-  el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}</b><small>${!skBuf ? (open && a.walls.length ? 'Next wall: type the length, tap its direction' : 'Tap where the first wall starts, or type a length and tap a direction. 25 × 27 then Enter draws a box.') : /[×∠↱↰]/.test(skBuf) ? 'Tap Enter' : len > 0 ? ft(len) + ' ft: tap a direction' : ''}</small>`;
+  const dn = skPDir ? DNAME[skPDir] : '';
+  el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}${dn ? ' <span class="dn">' + dn + '</span>' : ''}</b><small>${/[×∠↱↰]/.test(skBuf) ? 'Tap Enter' : len > 0 && dn ? 'Enter adds ' + ft(len) + ' ft ' + dn : len > 0 ? 'Pick a direction, then Enter' : dn ? 'Type the length, then Enter' : open && a.walls.length ? 'Next wall: type the length, pick a direction, Enter' : 'Tap where the first wall starts, or type a length, pick a direction, Enter. 25 × 27 then Enter draws a box.'}</small>`;
 }
 function skKeypad() {
-  const k = (v, l, s, cls) => `<button data-skp="${v}" class="${cls || ''}">${l}${s ? `<i>${s}</i>` : ''}</button>`, dk = d => `<button data-skd="${d}">${ARROW[d]}<i>${DNAME[d]}</i></button>`;
+  const k = (v, l, s, cls) => `<button data-skp="${v}" class="${cls || ''}">${l}${s ? `<i>${s}</i>` : ''}</button>`, dk = d => `<button data-skd="${d}" aria-pressed="${d === skPDir}">${ARROW[d]}<i>${DNAME[d]}</i></button>`;
   return `<div class="sk-disp" id="skDisp"></div><div class="kp2"><div class="kp">${['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.'].map(n => k(n, n)).join('')}${k('bs', '⌫')}${k("'", "'", 'FT')}${k('"', '"', 'IN')}${k('×', '×', 'BY')}</div>
   <div class="kp dir">${dk('UL')}${dk('U')}${dk('UR')}${dk('L')}<button data-skx="enter" class="ent">⏎<i>ENTER</i></button>${dk('R')}${dk('DL')}${dk('D')}${dk('DR')}</div></div>
   <div class="kp ex">${k('∠', '∠', 'ANGLE')}${k('↱', '↱', 'TURN')}${k('↰', '↰', 'LEFT')}<button data-skx="bay">Bay<i>BAY</i></button><button data-skx="oct">⯃<i>OCT</i></button><button data-skx="circle">◯<i>CIRCLE</i></button><button data-skx="close" class="pri wide">Close shape</button><button data-skx="cancel" class="wide">Cancel</button></div>`;
@@ -652,11 +655,9 @@ function skAddWall(a, w) {
 function skHeading(a) { const w = a && a.walls[a.walls.length - 1]; return w ? (w.ang != null ? w.ang : DANG[w.dir]) : 0; }
 const angWall = (len, ang) => { ang = ((ang % 360) + 360) % 360; const d = Object.keys(DANG).find(k => Math.abs(DANG[k] - ang) < 0.01); return d ? {dir: d, len: r2(len)} : {ang: r2(ang), len: r2(len)}; };
 function skDir(d) {
-  const S = sk(), L = parseLen(skBuf), ok = L > 0 && L < 1000;
-  if (skSel) { skSnap(); const w = S.shapes[skSel.s].walls[skSel.i]; delete w.ang; w.dir = d; if (ok) w.len = r2(L); save(); return skDraw(); }
-  if (!ok) return toast('Type the length first');
-  skSnap(); const a = skOpen() || skNew();
-  skAddWall(a, {dir: d, len: r2(L)}); save(); skDraw();
+  skPDir = d;
+  for (const b of document.querySelectorAll('#skBox [data-skd]')) b.setAttribute('aria-pressed', b.dataset.skd === d);
+  skDisp(); skCanvas();
 }
 function skEnter() {
   const S = sk(), b = skBuf;
@@ -672,7 +673,11 @@ function skEnter() {
     const ang = m[2] === '∠' ? 360 - deg : m[2] === '↱' ? h + deg : h - deg;
     skAddWall(a, angWall(L, ang)); save(); return skDraw();
   }
-  toast(b ? 'Tap a direction arrow for that wall' : 'Type a length first');
+  const L = parseLen(b);
+  if (!(L > 0 && L < 1000)) return toast('Type the wall length first');
+  if (!skPDir) return toast('Pick a direction arrow, then Enter');
+  skSnap(); const a = skOpen() || skNew();
+  skAddWall(a, {dir: skPDir, len: r2(L)}); save(); skDraw();
 }
 function skShape(kind) {
   const n = parseLen(skBuf); if (!(n > 0)) return toast(kind === 'circle' ? 'Type the diameter first' : 'Type the side length first');
@@ -756,7 +761,7 @@ function skBind() {
     const S = sk(), a = S.shapes[S.act], ds = b.dataset;
     if (ds.skx !== 'delarea') skDelArm = -1;
     if (ds.sktool) { skTool = ds.sktool; skSel = null; skBuf = ''; return skDraw(); }
-    if (ds.skp) { const c = ds.skp; if (c === 'bs') skBuf = skBuf.slice(0, -1); else if (skBuf.length < 14 && !(/[×∠↱↰]/.test(c) && /[×∠↱↰]/.test(skBuf)) && !(/['"×∠↱↰]/.test(c) && !skBuf)) skBuf += c; return skDisp(); }
+    if (ds.skp) { const c = ds.skp; if (c === 'bs') skBuf = skBuf.slice(0, -1); else if (skBuf.length < 14 && !(/[×∠↱↰]/.test(c) && /[×∠↱↰]/.test(skBuf)) && !(/['"×∠↱↰]/.test(c) && !skBuf)) skBuf += c; skDisp(); if (skPDir) skCanvas(); return; }
     if (ds.skd) return skDir(ds.skd);
     if (ds.ska !== undefined) { S.act = +ds.ska; skSel = null; if (skTool !== 'draw') skTool = 'select'; return skDraw(); }
     if (ds.skroom) { skRoom = ds.skroom; return skDraw(); }
@@ -873,7 +878,7 @@ async function openInsp(id) {
   cur = cur && cur.id === id ? cur : list.find(c => c.id === id) || cur;
   if (!cur) return showList();
   pics = await photosOf(cur.id);
-  sec = 0; skView = null; skSel = null; skMove = false; skBuf = ''; glaMode = null; skLab = null; skTool = 'select'; skFloor = '1st'; skBld = 'b1'; skUndo = []; skRedo = []; skSheet = false; $('#home').hidden = false; $('#brand').hidden = true; $('#foot').hidden = false; $('#tabs').hidden = false;
+  sec = 0; skView = null; skSel = null; skMove = false; skBuf = ''; glaMode = null; skLab = null; skTool = 'select'; skPDir = null; skFloor = '1st'; skBld = 'b1'; skUndo = []; skRedo = []; skSheet = false; $('#home').hidden = false; $('#brand').hidden = true; $('#foot').hidden = false; $('#tabs').hidden = false;
   render();
 }
 function renderTabs() {

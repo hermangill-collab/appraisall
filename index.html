@@ -171,6 +171,13 @@ footer #next{background:var(--em);border-color:var(--em);color:var(--on-em);flex
 .pkl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .pkl button{text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px;min-height:56px}.pkl b{display:block;font-size:14px}.pkl small{display:block;color:var(--mut);font-size:11.5px;margin-top:2px}
 @media (min-width:760px){.pick{align-items:center}.pk{border-radius:20px}}
+.qt{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.qt .chip{min-height:34px;padding:5px 10px;font-size:13px;font-weight:600;border-width:1px;text-align:left}.qt .qts{border-style:dashed}.qtm{display:inline-flex;align-items:center;gap:2px}.qtx{border:0;background:none;color:var(--mut);font-size:14px;padding:4px}
+.mfilt{display:block;margin:-6px 0 14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:8px 12px;font-weight:700;font-size:14px}.mfilt[aria-pressed=true]{background:var(--em);color:var(--on-em);border-color:var(--em)}
+.pka .pkl{grid-template-columns:1fr 1fr}
+.mk{position:fixed;inset:0;z-index:80;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 10px calc(14px + env(safe-area-inset-bottom));color:#c9ced3}
+.mk canvas{max-width:100%;max-height:calc(100% - 90px);touch-action:none;background:#111}
+.mkb{display:flex;gap:10px}.mkb button{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:12px;padding:10px 18px;font-weight:800;font-size:15px}.mkb .pri{background:linear-gradient(180deg,#f2f4f6,#c9ced3);color:#0b0c0d}
+.dirl{display:inline-block;margin:-4px 0 16px;font-weight:700;color:var(--ink)}
 .pastej{display:block;width:100%;margin:-4px 0 14px;background:none;border:1px dashed var(--line);border-radius:14px;padding:10px;color:var(--ink);font-weight:700;font-size:15px}
 .bk{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 14px}
 .bk.due{border-color:#e98aa3;background:var(--pink)}
@@ -391,7 +398,8 @@ const JOB = [
   {k:'form', t:'chips', label:'Form', opts:['1004', '1073', '1025', '2055', '2090', '1007', 'UAD 3.6'], req:1},
   {k:'ptype', t:'chips', label:'Property type', opts:d => is36(d) ? ['Detached', 'Attached', 'Condo', 'Co-op', '2-4 units', 'Manufactured'] : /1073/.test(F(d)) ? ['Condo'] : F(d) === '2090' ? ['Co-op'] : F(d) === '1025' ? ['2-4 units'] : ['Detached', 'Attached', 'Manufactured'], req:1},
   {k:'scope', t:'chips', label:'Inspection', opts:['Interior and exterior', 'Exterior only'], when:is36, req:1},
-  {k:'software', t:'chips', label:'Finish in', opts:['Titan', 'apprAIz']},
+  {k:'software', t:'chips', label:'Finish in', opts:['Titan', 'TOTAL', 'apprAIz', 'ACI', 'ClickFORMS', 'Appraise-It Pro', 'Other']},
+  {t:'info', when:d => !!d.address, html:d => `<a class="dirl" href="https://maps.apple.com/?daddr=${encodeURIComponent(d.address + ' ' + (d.city || ''))}" target="_blank" rel="noopener">Directions to the subject ›</a>`},
   {k:'purpose', t:'chips', label:'Assignment', opts:['Purchase', 'Refinance', 'Other']},
   {k:'loan', t:'chips', label:'Loan', opts:['Conventional', 'FHA', 'VA', 'Other']},
   {t:'info', html:d => `${esc(F(d))}${is36(d) ? ' · URAR answer lists (UAD 3.6)' : ' · legacy form boxes (UAD 2.6)'}: the Site, Exterior, Interior${is36(d) && !extOnly(d) ? ', Kitchen/Bath' : ''}, Amenities and Condition tabs follow this form${extOnly(d) ? '. Exterior-only: interior items come from your data sources' : ''}.`}];
@@ -929,6 +937,7 @@ function SHOTS(c) {
   const v36 = getP(d, 'view36.e') || {}, view = u36 ? am('view36').some(v => v36[v] && v36[v].i && v36[v].i !== 'Neutral') : d.viewR && !/^N/.test(d.viewR);
   if (view) add('View', 'VIEW', 'View', 'Site: View', 1);
   for (const k of d.phAmen || []) { const a = AMEN_PH.find(x => x[0] === k); if (a) add(a[0], a[1], a[1], a[2]); }
+  add('Floor plan', 'Floor Plan', 'Floor Plan', PSEC.sup);
   const defect = ['siteDef', 'extDef', 'intDef', 'vehDef', 'amDef', 'defic'].some(k => d[k] === 'Yes') || fhaRepairs(d).length > 0;
   add('Damage', 'DEFICIENCY', 'Observed Deficiency', 'Same section as the item (Exterior, Interior, Site)', defect);
   if (defect) out[out.length - 1].h = 'One of each defect or repair item';
@@ -1638,6 +1647,20 @@ function renderTabs() {
   for (const b of document.querySelectorAll('.tab')) b.onclick = () => { sec = +b.dataset.i; render(); };
   const a = document.querySelector('.tab[aria-current=true]'); if (a) a.scrollIntoView({inline: 'center', block: 'nearest'});
 }
+/* quick text: tap a phrase to add it; save your own (like TOTAL's canned comments and home-inspection comment libraries) */
+const QT = {
+  repair: ['Peeling paint at exterior trim; scrape, prime and repaint.', 'Missing handrail at the stairs; install a handrail.', 'Water heater not double strapped; install seismic straps.', 'Cracked window pane; replace.', 'Water stain at ceiling; inspect for an active leak and repair.', 'Trip hazard at walkway; repair.', 'Exposed wiring; have a licensed electrician correct it.', 'Smoke detector not working; replace.'],
+  cond: ['Maintained with typical wear and tear for its age.', 'No updates in the prior 15 years.', 'Kitchen updated one to five years ago: cabinets, counters and appliances.', 'Bathrooms updated one to five years ago.', 'Interior paint and flooring replaced within the last five years.', 'No physical deficiencies observed.'],
+  site: ['Typical utility easements only; no adverse easements or encroachments observed.', 'Backs to a busy road; considered in the analysis.'],
+  src: ['Interior per MLS photos and listing remarks.', 'Interior per public record and a prior inspection; exterior observed from the street.'],
+  proj: ['Common areas are well maintained; no deferred maintenance observed.'],
+  addl: ['Dual pane windows.', 'Recessed lighting.', 'Central vacuum.', 'Owned solar system.'],
+  notes: ['Owner present for the inspection.', 'Tenant present for the inspection.', 'Vacant; utilities on.', 'Lockbox access through the listing agent.'],
+  other: []
+};
+const QTF = k => { const b = k.split('.').pop(); if (/^(repairs|intDefTx|extDefTx|siteDefTx|vehDefTx|amDefTx|cc)$/.test(b) || /^f[A-Z]\w*Tx$/.test(b)) return 'repair'; return {condTx: 'cond', adverseTx: 'site', condSrc: 'src', projCondTx: 'proj', addl: 'addl', notes: 'notes'}[b] || 'other'; };
+const myQT = () => { try { return JSON.parse(localStorage.getItem('appraisall-qt') || '{}'); } catch (e) { return {}; } };
+const qtRow = k => { const fam = QTF(k), mine = myQT()[fam] || []; return `<div class="qt">${mine.map((x, i) => `<span class="qtm"><button class="chip" data-qtk="${esc(k)}" data-qtv="${esc(x)}">★ ${esc(x)}</button><button class="qtx" data-qtdel="${i}" data-qtf="${fam}" aria-label="Remove saved phrase">✕</button></span>`).join('')}${QT[fam].map(x => `<button class="chip" data-qtk="${esc(k)}" data-qtv="${esc(x)}">${esc(x)}</button>`).join('')}<button class="chip qts" data-qtsave="${esc(k)}">＋ Save this text</button></div>`; };
 const chipRow = (k, t, opts, v) => `<div class="chips${opts.length > 8 ? ' dense' : ''}">${opts.map(o => `<button class="chip" data-k="${esc(k)}" data-t="${t}" data-v="${esc(o)}" aria-pressed="${t === 'multi' ? (Array.isArray(v) && v.includes(o)) : v === o}">${esc(o)}</button>`).join('')}</div>`;
 function field(f, d, miss) {
   const v = getP(d, f.k), m = miss.has(f.k) || miss.has(f.k + '.m') || miss.has(f.k + '.c'), cls = 'f' + (m ? ' miss' : '') + (f.sm ? ' fsm' : ''), lab = `<div class="lab ${f.req ? 'req' : ''}">${esc(lbl(f, d))}</div>`;
@@ -1649,21 +1672,24 @@ function field(f, d, miss) {
     return `<div class="${cls}">${lab}${chipRow(f.k + '.m', 'multi', optsOf(f, d), sel)}${sel.filter(o => !/^None/.test(o)).map(o => { const subs = f.sub.filter(x => !x.only || x.only.includes(o)); return subs.length ? `<div class="each"><b>${esc(o)}</b>${subs.map(x => field({...x, t: x.t || 'chips', k: f.k + '.e.' + o + '.' + x.k, sm: 1}, d, miss)).join('')}</div>` : ''; }).join('')}</div>`;
   }
   if (f.t === 'step') return `<div class="${cls}">${lab}<div class="step"><button data-step="${esc(f.k)}" data-d="-1" data-min="${f.min || 0}" data-max="${f.max || 999}" aria-label="Less">−</button><output>${esc(v ?? 0)}</output><button data-step="${esc(f.k)}" data-d="1" data-min="${f.min || 0}" data-max="${f.max || 999}" aria-label="More">+</button></div></div>`;
-  if (f.t === 'area') return `<div class="${cls}">${lab}<textarea data-k="${esc(f.k)}" placeholder="${esc(f.ph || '')}">${esc(v || '')}</textarea></div>`;
-  return `<div class="${cls}">${lab}<input class="inp" data-k="${esc(f.k)}" type="${f.t === 'date' ? 'date' : 'text'}" value="${esc(v || '')}" placeholder="${esc(f.ph || '')}" ${f.k === 'address' ? 'autocapitalize="words"' : ''}></div>`;
+  if (f.t === 'area') return `<div class="${cls}">${lab}<textarea data-k="${esc(f.k)}" placeholder="${esc(f.ph || '')}">${esc(v || '')}</textarea>${qtRow(f.k)}</div>`;
+  return `<div class="${cls}">${lab}<input class="inp" data-k="${esc(f.k)}" type="${f.t === 'date' ? 'date' : 'text'}" value="${esc(v || '')}" placeholder="${esc(f.ph || '')}" ${f.k === 'address' ? 'autocapitalize="words"' : ''}>${/Tx$/.test(f.k) ? qtRow(f.k) : ''}</div>`;
 }
 /* a list of fields: headings, notes, grouped entries (one per kitchen, bath or unit), with the counters side by side */
+let onlyMiss = false;
+const isMiss = (miss, k) => miss.has(k) || [...miss].some(m => m.startsWith(k + '.'));
 function fieldsHTML(fields, d, miss, pre, it) {
   let h = '', steps = [];
   const flush = () => { if (steps.length) { h += `<div class="grid2">${steps.join('')}</div>`; steps = []; } };
   for (const f0 of fields) {
     if (!shown(f0, d, it)) continue;
     const f = pre ? {...f0, k: pre + f0.k} : f0;
+    if (onlyMiss && (f.t === 'head' || f.t === 'info' || (f.t !== 'group' && !isMiss(miss, f.k)))) continue;
     if (f.t === 'step') { steps.push(field(f, d, miss)); continue; }
     flush();
     if (f.t === 'head') h += `<h3 class="fh">${esc(lbl(f, d))}</h3>`;
     else if (f.t === 'info') h += `<div class="finfo">${f.html(d)}</div>`;
-    else if (f.t === 'group') { const n = f.count(d), arr = getP(d, f.k) || []; for (let i = 0; i < n; i++) h += `<div class="card grp"><b class="gt">${esc(f.title(i, d))}</b>${fieldsHTML(f.fields, d, miss, f.k + '.' + i + '.', arr[i] || {})}</div>`; }
+    else if (f.t === 'group') { const n = f.count(d), arr = getP(d, f.k) || []; for (let i = 0; i < n; i++) if (!onlyMiss || isMiss(miss, f.k + '.' + i)) h += `<div class="card grp"><b class="gt">${esc(f.title(i, d))}</b>${fieldsHTML(f.fields, d, miss, f.k + '.' + i + '.', arr[i] || {})}</div>`; }
     else h += field(f, d, miss);
   }
   flush(); return h;
@@ -1675,7 +1701,7 @@ function render() {
   renderTabs();
   const miss = new Set(missing(cur).map(m => m.k));
   let h = `<h2>${esc(s.name)}</h2>`;
-  if (s.fields) h += fieldsHTML(s.fields, d, miss, '', null);
+  if (s.fields) { const nm = missing(cur).filter(m => m.sec === s.id).length; h += `<button class="mfilt" id="mfilt" aria-pressed="${onlyMiss}">${onlyMiss ? 'Showing only what\'s missing (' + nm + ') · Show everything' : 'Show only what\'s missing' + (nm ? ' (' + nm + ')' : '')}</button>`; const body = fieldsHTML(s.fields, d, miss, '', null); h += body || (onlyMiss ? '<p class="note">Nothing missing on this tab.</p>' : ''); }
   else if (s.custom === 'gla') h += glaView();
   else if (s.custom === 'photos') h += photoView(miss);
   else if (s.custom === 'finish') h += finishView();
@@ -1687,14 +1713,14 @@ function glaView() { return sketchView(); }
 function photoView(miss) {
   const az = isAz(), list = SHOTS(cur), keys = new Set(list.map(x => x.k));
   for (const p of pics) if (!keys.has(p.label)) { keys.add(p.label); list.push({k: p.label, t: p.label, a: p.label, s: p.sec || PSEC.sup}); }
-  const grp = k => /^(Front|Rear|Left side|Right side|Street|Street 2)$/.test(k) ? 0 : /^(Smoke detector|CO detector|Water heater)$/.test(k) ? 2 : /^ADU/.test(k) ? 4 : /^(Damage|Other)$/.test(k) ? 5 : /^(Garage|Carport|Driveway|Parking Garage|Common Carport|Open Lot|Shared Driveway|Other parking)$/.test(k) ? 6 : /^(Living room|Family room|Dining room|Kitchen|Nook|Bedroom |Bath |Half bath |Laundry|Office|Den|Bonus|Foyer|Utility|Storage|Room: |Area: |Basement|Attic|Fireplace)/.test(k) ? 1 : 3;
+  const grp = k => /^(Front|Rear|Left side|Right side|Street|Street 2)$/.test(k) ? 0 : /^(Smoke detector|CO detector|Water heater)$/.test(k) ? 2 : /^ADU/.test(k) ? 4 : /^(Damage|Other|Floor plan)$/.test(k) ? 5 : /^(Garage|Carport|Driveway|Parking Garage|Common Carport|Open Lot|Shared Driveway|Other parking)$/.test(k) ? 6 : /^(Living room|Family room|Dining room|Kitchen|Nook|Bedroom |Bath |Half bath |Laundry|Office|Den|Bonus|Foyer|Utility|Storage|Room: |Area: |Basement|Attic|Fireplace)/.test(k) ? 1 : 3;
   const GN = ['Exterior and street', 'Interior (rooms and areas on the sketch)', 'Smoke, CO and water heater', 'Amenities and outdoor', 'ADU', 'Deficiencies and other', 'Garage and parking'], ORDER = [0, 1, 2, 3, 6, 4, 5];
   const box = sl => {
     const mine = pics.filter(p => p.label === sl.k), m = miss.has('ph:' + sl.k);
     return `<div class="shot ${mine.length ? 'has' : ''} ${m ? 'miss' : ''}"><b>${esc(capOf(sl, az))}</b><small>${esc((sl.h ? sl.h + '. ' : '') + (az ? sl.s : sl.req ? 'Required' : 'Optional'))}</small><div class="thumbs">${mine.map(p => `<span><img alt="Tap to move" data-movp="${esc(p.id)}" src="${thumb(p)}"><button data-delp="${esc(p.id)}" aria-label="Delete photo">✕</button><button class="rot" data-rotp="${esc(p.id)}" aria-label="Turn photo">↻</button>${p.q ? `<em class="qb">${esc(p.q)}</em>` : ''}</span>`).join('')}</div>
       ${CAM ? `<button class="take" data-cam="${esc(sl.k)}">${mine.length ? '+ Another' : 'Take photo'}</button><label class="lib">Library<input type="file" accept="image/*" multiple data-shot="${esc(sl.k)}"></label>` : `<label>${mine.length ? '+ Another' : 'Take photo'}<input type="file" accept="image/*" capture="environment" data-shot="${esc(sl.k)}"></label>`}</div>`;
   };
-  return `<div class="padd"><button class="big" id="phAdd">＋ Add a photo</button><label class="big ghost">＋ From library<input type="file" accept="image/*" multiple id="phLib"></label></div><p class="note">Pick any box, or make up your own label and section. Tap a photo to move it to another box.</p><p class="note">Labels match ${az ? 'apprAIz (UAD 3.6 photo types, with the section each goes in)' : 'Titan'}. To switch, change "Finish in" on the Job tab. Rooms you label on the sketch get their own box. Required shots show pink until taken.</p>` +
+  return `<div class="padd"><button class="big" id="phAdd">＋ Add a photo</button><label class="big ghost">＋ From library<input type="file" accept="image/*" multiple id="phLib"></label></div><p class="note">Pick any box, or make up your own label and section. Tap a photo to move it, mark it up, turn it or delete it.</p><p class="note">Labels match ${az ? 'apprAIz (UAD 3.6 photo types, with the section each goes in)' : esc(cur.d.software || 'Titan') + ' (standard photo-page captions)'}. To switch, change "Finish in" on the Job tab. Rooms you label on the sketch get their own box. Required shots show pink until taken.</p>` +
     ORDER.map(gi => { const g = GN[gi], L = list.filter(sl => grp(sl.k) === gi); if (gi === 3) { const mine = new Set(cur.d.phAmen || []), avail = AMEN_PH.filter(a => mine.has(a[0]) || !keys.has(a[0])); return `<h3 class="phh">${g}</h3><div class="sub">Add an amenity photo</div><div class="chips dense amadd">${avail.map(a => `<button class="chip" data-phamen="${esc(a[0])}" aria-pressed="${mine.has(a[0])}">${esc(az ? a[1] : a[1])}</button>`).join('')}</div>${L.length ? `<div class="ph">${L.map(box).join('')}</div>` : ''}`; } return L.length ? `<h3 class="phh">${g}</h3><div class="ph">${L.map(box).join('')}</div>` : ''; }).join('');
 }
 function thumb(p) { if (!p._u) { p._u = URL.createObjectURL(p.blob); urls.push(p._u); } return p._u; }
@@ -1895,7 +1921,7 @@ function formChanged(d) {
   const f = d.form;
   if (/1073/.test(f)) d.ptype = 'Condo'; else if (f === '2090') d.ptype = 'Co-op'; else if (f === '1025') { d.ptype = '2-4 units'; if ((d.units || 1) < 2) d.units = 2; }
   else if (f !== 'UAD 3.6' && ['Condo', 'Co-op', '2-4 units'].includes(d.ptype)) d.ptype = 'Detached';
-  d.software = f === 'UAD 3.6' ? 'apprAIz' : 'Titan';
+  if (!d.software || ['Titan', 'apprAIz'].includes(d.software)) d.software = f === 'UAD 3.6' ? 'apprAIz' : 'Titan';
   if (f === 'UAD 3.6' && !d.scope) d.scope = 'Interior and exterior';
 }
 function bind() {
@@ -1923,7 +1949,11 @@ function bind() {
   for (const i of document.querySelectorAll('input[data-shot]')) i.onchange = async () => { for (const f of i.files) await addPhoto(f, i.dataset.shot); render(); };
   for (const b of document.querySelectorAll('[data-cam]')) b.onclick = () => camOpen(b.dataset.cam);
   for (const b of document.querySelectorAll('[data-rotp]')) b.onclick = () => rotPhoto(b.dataset.rotp);
-  for (const b of document.querySelectorAll('[data-movp]')) b.onclick = () => movePhoto(b.dataset.movp);
+  for (const b of document.querySelectorAll('[data-movp]')) b.onclick = () => photoActions(b.dataset.movp);
+  const mf = $('#mfilt'); if (mf) mf.onclick = () => { onlyMiss = !onlyMiss; render(); };
+  for (const b of document.querySelectorAll('[data-qtv]')) b.onclick = () => { const k = b.dataset.qtk, v0 = getP(d, k) || ''; setP(d, k, (v0 && !/\s$/.test(v0) ? v0 + ' ' : v0) + b.dataset.qtv); save(); const y = scrollY; render(); scrollTo(0, y); };
+  for (const b of document.querySelectorAll('[data-qtsave]')) b.onclick = () => { const k = b.dataset.qtsave, v = String(getP(d, k) || '').trim(); if (!v) return toast('Type the text first, then save it'); const q = myQT(), fam = QTF(k); q[fam] = [...new Set([v, ...(q[fam] || [])])].slice(0, 30); try { localStorage.setItem('appraisall-qt', JSON.stringify(q)); } catch (e) {} toast('Saved to your quick text'); const y = scrollY; render(); scrollTo(0, y); };
+  for (const b of document.querySelectorAll('[data-qtdel]')) b.onclick = () => { const q = myQT(), fam = b.dataset.qtf; (q[fam] || []).splice(+b.dataset.qtdel, 1); try { localStorage.setItem('appraisall-qt', JSON.stringify(q)); } catch (e) {} const y = scrollY; render(); scrollTo(0, y); };
   const fo = $('[data-fhaok]'); if (fo) fo.onclick = () => { for (const [k, , w] of FHAQ) if ((!w || w(d)) && !d[k]) d[k] = 'OK'; save(); const y = scrollY; render(); scrollTo(0, y); };
   for (const b of document.querySelectorAll('[data-phamen]')) b.onclick = () => {
     const k = b.dataset.phamen, a = new Set(cur.d.phAmen || []);
@@ -2001,6 +2031,32 @@ function pickDest(title) {
       if (b.dataset.k) done({k: b.dataset.k});
     };
   });
+}
+function photoActions(id) {
+  const el = document.createElement('div'); el.className = 'pick';
+  el.innerHTML = `<div class="pk pka"><div class="pkh"><b>This photo</b><button data-a="x">Cancel</button></div><div class="pkl"><button data-a="move"><b>Move to another box</b></button><button data-a="mark"><b>Mark up</b><small>Circle or point at a defect</small></button><button data-a="turn"><b>Turn</b><small>Quarter turn</small></button><button data-a="del"><b>Delete</b></button></div></div>`;
+  document.body.appendChild(el);
+  el.onclick = async e => { const b = e.target.closest('button'); if (!b && e.target !== el) return; const a = b ? b.dataset.a : 'x'; el.remove(); if (a === 'move') movePhoto(id); else if (a === 'mark') markupPhoto(id); else if (a === 'turn') rotPhoto(id); else if (a === 'del') { await tx('photos', 'readwrite', s => s.delete(id)); pics = pics.filter(p => p.id !== id); save(); render(); toast('Photo deleted'); } };
+}
+/* draw on a photo in red (deficiencies), like the photo annotation in inspection apps */
+async function markupPhoto(id) {
+  const p = pics.find(x => x.id === id); if (!p) return;
+  const img = await loadImg(p.blob), W = img.naturalWidth, H = img.naturalHeight, el = document.createElement('div'); el.className = 'mk';
+  el.innerHTML = `<canvas width="${W}" height="${H}"></canvas><div class="mkb"><button data-m="x">Cancel</button><button data-m="u">Undo</button><button data-m="s" class="pri">Save</button></div><small>Draw with your finger</small>`;
+  document.body.appendChild(el); document.body.style.overflow = 'hidden';
+  const cv = el.querySelector('canvas'), g = cv.getContext('2d'), strokes = []; let curS = null;
+  const draw = () => { g.drawImage(img, 0, 0, W, H); g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#ff1f3d'; g.lineWidth = Math.max(4, Math.round(Math.max(W, H) / 160)); for (const st of strokes) { g.beginPath(); st.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); if (st.length === 1) g.lineTo(st[0][0] + 0.1, st[0][1]); g.stroke(); } };
+  const pt = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; };
+  cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); curS = [pt(e)]; strokes.push(curS); draw(); };
+  cv.onpointermove = e => { if (!curS) return; curS.push(pt(e)); draw(); };
+  cv.onpointerup = cv.onpointercancel = () => { curS = null; };
+  draw();
+  el.querySelector('.mkb').onclick = async e => {
+    const m = e.target.dataset.m; if (!m) return;
+    if (m === 'u') { strokes.pop(); return draw(); }
+    if (m === 's' && strokes.length) { const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.88)); if (b) { p.blob = b; if (p._u) { URL.revokeObjectURL(p._u); delete p._u; } await tx('photos', 'readwrite', s => s.put({id: p.id, inspId: p.inspId, label: p.label, blob: p.blob, ts: p.ts, ...(p.sec ? {sec: p.sec} : {}), ...(p.q ? {q: p.q} : {})})); save(); toast('Markup saved'); } }
+    el.remove(); document.body.style.overflow = ''; render();
+  };
 }
 async function movePhoto(id) {
   const p = pics.find(x => x.id === id); if (!p) return;
@@ -2088,7 +2144,7 @@ function summary() {
   if (S && S.shapes.length) { L.push('', 'Sketch (feet; walls walked from the start corner; U up, D down, L left, R right; angles in degrees clockwise from east):'); for (const sh of S.shapes) L.push('  ' + (S.blds && S.blds.length > 1 ? bldOf(S, sh.bld).name + ' - ' : '') + skName(sh) + ' [' + sh.kind + ', ' + SKLV[sh.level] + ', ' + skCat(sh) + ']: ' + (sh.closed ? Math.round(skNet(sh)) + ' sf' + (skCutsOf(sh).length ? ' net (gross ' + Math.round(skArea(sh)) + ' sf less ' + skCutsOf(sh).map(x => skName(x) + ' ' + Math.round(skArea(x))).join(', ') + ' cut out)' : '') : 'NOT CLOSED') + (sh.closed && skGap(sh) >= 0.25 ? ' (walls miss by ' + ft(skGap(sh)) + ' ft)' : '') + '; start ' + sh.start.x + ',' + sh.start.y + '; ' + skWallTxt(sh)); }
   const ot = Object.entries(t.other); if (ot.length) L.push('Other areas: ' + ot.map(([k, v]) => k + ' ' + Math.round(v) + ' sf').join('; '));
   if (S && S.shapes.length) { L.push('Measured to ' + skMeas().toLowerCase() + ' walls per ANSI Z765-2021.' + ((S.labels || []).length ? ' Room labels: ' + S.labels.map(x => x.t + ' (' + SKLV[x.level] + ')').join(', ') : '')); for (const [c, tx] of skAnsi()) L.push('  ANSI ' + (c === 'ok' ? 'OK' : c === 'no' ? 'FIX' : 'tip') + ': ' + tx); }
-  L.push('', 'Photos: ' + pics.length + ' (labels for ' + (isAz() ? 'apprAIz' : 'Titan') + ', in photo-addendum order; see inspection.json for each photo\'s Titan caption and apprAIz section)');
+  L.push('', 'Photos: ' + pics.length + ' (labels for ' + (isAz() ? 'apprAIz' : (d.software || 'Titan')) + ', in photo-addendum order; see inspection.json for each photo\'s Titan caption and apprAIz section)');
   const m = missing(cur); if (m.length) L.push('Missing: ' + m.map(x => x.label).join('; '));
   return L.join('\n');
 }
@@ -2107,6 +2163,26 @@ function zip(files) {
   e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cdLen, true); e.setUint32(16, off, true);
   return new Blob([...parts, ...cd, new Uint8Array(e.buffer)], {type: 'application/zip'});
 }
+/* works with any appraisal software: a printable inspection report for the workfile, every answer as a spreadsheet, photos named by caption, sketches as images */
+const README_TXT = ['AppraisALL inspection package', '', 'inspection-report.html  Open in any browser to read or print it, or save it as a PDF for your workfile (keep this folder together so the photos show).', 'fields.csv              Every answer, labeled the way the form labels it. Opens in Excel or Google Sheets.', 'photos/                 Photos in photo-addendum order, named by caption. Drag them onto the photo pages in any appraisal software.', 'sketch-*.png / .svg     The sketch for each building and floor, to insert as an image in any sketch or forms program.', 'summary.txt             Plain-text summary.', 'inspection.json         All the data, for AppraisALL Fill (Titan) and other tools.'].join('\r\n');
+function fieldsCSV() {
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', L = [['Section', 'Field', 'Value', 'Path'].map(q).join(',')];
+  for (const b of formFields(cur.d)) { let head = ''; for (const r of b.rows) { if (r.head) { head = r.head; continue; } L.push([b.section, r.label, r.text, r.path].map(q).join(',')); } }
+  const t = glaTotals(cur); L.push(['Sketch', 'GLA above grade (sq ft)', t.above, ''].map(q).join(','), ['Sketch', 'Basement (sq ft)', t.bsmt, ''].map(q).join(','));
+  return '\ufeff' + L.join('\r\n');
+}
+function reportHTML(meta, sketches) {
+  const d = cur.d, t = glaTotals(cur), e = esc, rbl = roomsByLevel(cur), fr = fhaRepairs(d);
+  const secs2 = formFields(d).map(b => `<h2>${e(b.section)}</h2><table>${b.rows.map(r => r.head ? `<tr class="sub"><td colspan="2">${e(r.head)}</td></tr>` : `<tr><td class="l">${e(r.label)}</td><td>${e(r.text)}</td></tr>`).join('')}</table>`).join('');
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Inspection - ${e(d.address || '')}</title><style>body{font:13px/1.45 Arial,Helvetica,sans-serif;margin:28px;color:#111;max-width:900px}h1{font-size:21px;margin:0 0 4px}h2{font-size:15px;border-bottom:2px solid #111;margin:22px 0 6px;padding-bottom:3px;break-after:avoid}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ddd;padding:4px 6px;vertical-align:top}td.l{width:42%;color:#444}.sub td{background:#f1f2f3;font-weight:bold}.meta{color:#444;margin:0 0 6px}.ph{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.ph figure{margin:0;break-inside:avoid}.ph img{width:100%;height:auto;border:1px solid #ccc}figcaption{font-weight:bold;margin-top:3px}figcaption small{display:block;font-weight:normal;color:#555}.sk img{max-width:100%;border:1px solid #ccc;margin:6px 0}</style></head><body>
+<h1>Property Inspection: ${e(d.address || '')}</h1><p class="meta">${e([d.city, 'Inspected ' + (d.inspDate || ''), 'Form ' + F(d), d.software ? 'Finished in ' + d.software : '', d.occupancy ? 'Occupancy: ' + d.occupancy : ''].filter(Boolean).join(' · '))}</p>
+<p class="meta">GLA above grade ${t.above.toLocaleString()} sq ft${t.bsmt ? ' · basement ' + t.bsmt.toLocaleString() + ' sq ft' : ''}${Object.keys(rbl).length ? ' · Rooms by level: ' + e(Object.keys(rbl).sort().map(l => l + ': ' + Object.entries(rbl[l]).map(([r, n]) => r + (n > 1 ? ' x' + n : '')).join(', ')).join('; ')) : ''}</p>
+${isGov(d) ? `<h2>${d.loan === 'VA' ? 'VA' : 'FHA'} repairs required</h2><table>${fr.length ? fr.map(x => `<tr><td>${e(x)}</td></tr>`).join('') : '<tr><td>None observed</td></tr>'}</table>` : ''}
+${secs2}
+${sketches.length ? `<h2>Sketch</h2><div class="sk">${sketches.map(n => `<img src="${e(n)}" alt="${e(n)}">`).join('')}</div>` : ''}
+${meta.length ? `<h2>Photos</h2><div class="ph">${meta.map(m => `<figure><img src="${e(m.file)}" alt=""><figcaption>${e(m.caption)}<small>${e(m.appraizSection || '')}</small></figcaption></figure>`).join('')}</div>` : ''}
+</body></html>`;
+}
 async function sendPkg() {
   const enc = new TextEncoder(), d = cur.d, t = glaTotals(cur);
   const files = [], meta = [];
@@ -2115,7 +2191,7 @@ async function sendPkg() {
   for (const p of [...pics].sort((a, b) => idx(a.label) - idx(b.label) || a.ts - b.ts)) { const sl = SL.find(x => x.k === p.label) || {t: p.label, a: p.label, s: p.sec || PSEC.sup}, cap = capOf(sl, az), nm = 'photos/' + String(n++).padStart(2, '0') + '-' + cap.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.jpg'; files.push({name: nm, data: new Uint8Array(await p.blob.arrayBuffer())}); meta.push({file: nm, box: p.label, caption: cap, titanCaption: sl.t, appraizType: sl.a, appraizSection: sl.s, taken: new Date(p.ts).toISOString()}); }
   const json = {app: 'AppraisALL', version: 1, id: cur.id, status: cur.status, created: cur.created, updated: cur.updated, form: {name: F(d), uad: is36(d) ? '3.6' : '2.6', exteriorOnly: extOnly(d), sections: formFields(d).map(b => ({section: b.section, fields: b.rows.filter(r => !r.head).map(r => ({label: r.label, path: r.path, value: r.value}))}))}, roomsByLevel: roomsByLevel(cur), govRepairs: isGov(d) ? fhaRepairs(d) : null, titan: {fields: titanOps(cur), note: 'For the AppraisALL Fill button in Titan (1004 / 2055 UAD field names)'}, answers: d, areas: cur.areas.map(a => ({...a, sf: Math.round(areaSf(a))})), gla: {aboveGrade: t.above, basement: t.bsmt, other: Object.fromEntries(Object.entries(t.other).map(([k, v]) => [k, Math.round(v)]))}, sketch: cur.sketch && cur.sketch.shapes.length ? {units: 'feet', standard: 'ANSI Z765-2021', buildings: cur.sketch.blds, doorsAndWindows: cur.sketch.doors, symbolsAndStairs: cur.sketch.items, measuredTo: skMeas() + ' walls', axes: 'x to the right, y down; walls walked in order from start', labels: cur.sketch.labels || [], ansiCheck: skAnsi().map(([c, tx]) => ({status: c, text: tx})), shapes: cur.sketch.shapes.map(sh => ({id: sh.id, building: bldOf(cur.sketch, sh.bld).name, name: skName(sh), kind: sh.kind, level: SKLV[sh.level], category: skCat(sh), ceiling: sh.ceil || 'ok', sqftOver7ft: sh.over7 || null, sqftUnder5ft: sh.under5 || null, connected: sh.conn !== false, closed: !!sh.closed, sf: Math.round(skArea(sh)), netSf: Math.round(skNet(sh)), cutOuts: skCutsOf(sh).map(x => x.id), calculations: skCalc(sh).map(q => q.txt), wallsMissBy: r2(skGap(sh)), start: sh.start, walls: sh.walls, points: skPts(sh).map(q => [r2(q[0]), r2(q[1])])}))} : null, photos: meta, missing: missing(cur).map(x => x.label)};
   if (cur.sketch) for (const b of sk().blds) for (const lv of Object.keys(SKLV)) { const x = skExport(lv, b.id); if (!x) continue; files.push({name: 'sketch-' + x.name + '.svg', data: enc.encode(x.svg)}); const png = await svgPng(x.svg, x.W, x.H); if (png) files.push({name: 'sketch-' + x.name + '.png', data: png}); }
-  files.unshift({name: 'summary.txt', data: enc.encode(summary())}, {name: 'inspection.json', data: enc.encode(JSON.stringify(json, null, 2))});
+  files.unshift({name: 'summary.txt', data: enc.encode(summary())}, {name: 'inspection.json', data: enc.encode(JSON.stringify(json, null, 2))}, {name: 'inspection-report.html', data: enc.encode(reportHTML(meta, files.filter(f => /^sketch-.*\.png$/.test(f.name)).map(f => f.name)))}, {name: 'fields.csv', data: enc.encode(fieldsCSV())}, {name: 'READ ME.txt', data: enc.encode(README_TXT)});
   const safe = (d.address || 'inspection').replace(/[^A-Za-z0-9 .-]+/g, '').trim().replace(/\s+/g, ' ');
   const file = new File([zip(files)], 'AppraisALL - ' + safe + ' - ' + (d.inspDate || today()) + '.zip', {type: 'application/zip'});
   try {

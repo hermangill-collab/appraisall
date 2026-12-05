@@ -1355,7 +1355,7 @@ function skDisp() {
   const S = sk(), a = S.shapes[S.act], open = a && !a.closed && onFloor(a), len = parseLen(skBuf);
   const dn = skPDir ? DNAME[skPDir] : '';
   if (skMoveOn) { el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}${dn ? ' <span class="dn">' + dn + '</span>' : ''}</b><small>${len > 0 ? (dn ? 'Enter moves ' + ft(len) + ' ft ' + dn + ' without drawing' : 'Pick a direction, then Enter to move') : 'Move: tap an arrow to jump to the next corner, or type a distance, pick a direction, Enter'}</small>`; return; }
-  el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}${dn ? ' <span class="dn">' + dn + '</span>' : ''}</b><small>${/×/.test(skBuf) ? 'Enter draws a box · Arc draws a curved wall (chord × rise) the way the arrow points' : /[∠↱↰]/.test(skBuf) ? 'Tap Enter' : len > 0 && dn ? 'Enter adds ' + ft(len) + ' ft ' + dn : len > 0 ? 'Pick a direction, then Enter' : dn ? (open && a.walls.length ? 'Type the length, then Enter' : 'Arrows move to the next corner or wall · type a length first to draw') : open && a.walls.length ? 'Next wall: type the length, pick a direction, Enter' : (skCursor() ? 'Arrows move the point to the next corner or wall. To draw: type a length, pick a direction, Enter. 25 × 27 then Enter draws a box.' : 'Tap where the first wall starts, or type a length, pick a direction, Enter. 25 × 27 then Enter draws a box.')}</small>`;
+  el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}${dn ? ' <span class="dn">' + dn + '</span>' : ''}</b><small>${/×/.test(skBuf) ? 'Enter draws a box · Arc draws a curved wall (chord × rise) the way the arrow points' : /[∠↱↰]/.test(skBuf) ? 'Tap Enter' : len > 0 && dn ? 'Enter adds ' + ft(len) + ' ft ' + dn : len > 0 ? (skMoveOn ? 'Tap the arrow to move that far' : 'Tap the arrow to draw it') : dn ? 'Type a length, then the arrow · or just the arrow to draw to the next wall' : open && a.walls.length ? 'Next wall: type the length, then the arrow · or just the arrow to run to the next wall' : (skCursor() ? 'Type a length, then an arrow, to draw that wall. An arrow alone draws to the next wall. To move the point without drawing, turn on Move. 25 × 27 then Enter draws a box.' : 'Tap where the first wall starts, or type a length, pick a direction, Enter. 25 × 27 then Enter draws a box.')}</small>`;
 }
 function skKeypad() {
   const k = (v, l, s, cls) => `<button data-skp="${v}" class="${cls || ''}">${l}${s ? `<i>${s}</i>` : ''}</button>`, dk = d => `<button data-skd="${d}" aria-pressed="${d === skPDir}">${ARROW[d]}<i>${DNAME[d]}</i></button>`;
@@ -1480,7 +1480,7 @@ function skNew(kind) {
 function skCursor() { const a = skOpen(); if (a && !a.fresh) return skPts(a).slice(-1)[0]; if (skCurPt) return skCurPt; if (a) return [a.start.x, a.start.y]; return null; }
 function skSetCur(pt) { skCurPt = [r2(pt[0]), r2(pt[1])]; const a = skOpen(); if (a && (a.fresh || !a.walls.length)) a.start = {x: skCurPt[0], y: skCurPt[1]}; }
 /* the next point that way: the nearest corner or wall straight along the arrow (so it stops on a wall even where there is no corner), else the nearest corner roughly that way */
-function skNextPoint(d) {
+function skNextPoint(d, exact) {
   const S = sk(), c = skCursor() || [0, 0], g = DANG[d] * Math.PI / 180, v = [Math.cos(g), Math.sin(g)], X = (p, q) => p[0] * q[1] - p[1] * q[0];
   let hit = null, ht = Infinity, best = null, bs = Infinity;
   for (const sh of S.shapes) if (onFloor(sh)) {
@@ -1488,7 +1488,7 @@ function skNextPoint(d) {
     for (const q of p) { const dx = q[0] - c[0], dy = q[1] - c[1], al = dx * v[0] + dy * v[1], pp = Math.abs(dx * v[1] - dy * v[0]); if (al <= 0.05) continue; if (pp < 0.05 && al < ht) { ht = al; hit = q; } if (Math.atan2(pp, al) <= Math.PI / 6) { const sc = al + 2 * pp; if (sc < bs) { bs = sc; best = q; } } }
     for (let i = 0; i + 1 < p.length; i++) { const a = p[i], e = [p[i + 1][0] - a[0], p[i + 1][1] - a[1]], den = X(v, e); if (Math.abs(den) < 1e-9) continue; const ac = [a[0] - c[0], a[1] - c[1]], t = X(ac, e) / den, u = X(ac, v) / den; if (t > 0.05 && u >= -1e-6 && u <= 1 + 1e-6 && t < ht) { ht = t; hit = [c[0] + v[0] * t, c[1] + v[1] * t]; } }
   }
-  return hit || best;
+  return hit || (exact ? null : best);
 }
 /* slide wall i of an area out (+) or in (-) by dist feet; the walls on each side follow, so a closed area stays closed */
 /* move one area by (dx, dy) feet; room labels and symbols inside it go along, other areas stay where they are */
@@ -1590,12 +1590,17 @@ function skJump(q) {
 function skDir(d) {
   if (skMoveOn && !(parseLen(skBuf) > 0)) {
     const o = skOpen(); if (o && o.walls.length) return toast('Close or cancel this outline before moving');
-    const q = skNextPoint(d); if (!q) return toast('No corner that way. Type a distance and press Enter to move.');
+    const q = skNextPoint(d); if (!q) return toast('No corner that way. Type a distance, then the arrow.');
     skPDir = d; return skJump(q);
   }
-  /* nothing typed and not in the middle of an outline: the arrow moves the cursor to the next corner or wall that way */
-  if (!skMoveOn && !(parseLen(skBuf) > 0) && !/[×∠↱↰]/.test(skBuf)) {
-    const o = skOpen(); if (!(o && o.walls.length)) { const q = skNextPoint(d); skPDir = d; if (!q) { toast('No corner or wall that way'); return skDraw(); } return skJump(q); }
+  /* like TOTAL: a typed length then an arrow draws that wall right away (no Enter); with Move on it moves the point that far */
+  if (parseLen(skBuf) > 0 && !/[×∠↱↰]/.test(skBuf)) { skPDir = d; return skEnter(); }
+  /* an arrow alone draws a wall to the next corner or wall that way (Move on: moves the point there instead) */
+  if (!skMoveOn && !skBuf) {
+    skPDir = d; const q = skNextPoint(d, true), c = skCursor();
+    if (!q || !c) { toast(c ? 'No wall that way. Type the length, then the arrow.' : 'Tap where the wall starts first'); return skDraw(); }
+    skSnap(); const a = skOpen() || skNew(), L = Math.hypot(q[0] - c[0], q[1] - c[1]);
+    skAddWall(a, angWall(L, DANG[d])); save(); if (!a.closed) toast('Wall ' + ft(L) + ' ft ' + DWORD[d]); return skDraw();
   }
   skPDir = d;
   for (const b of document.querySelectorAll('#skBox [data-skd]')) b.setAttribute('aria-pressed', b.dataset.skd === d);

@@ -159,6 +159,13 @@ footer #next{background:var(--em);border-color:var(--em);color:var(--on-em);flex
 .tab{padding:8px 2px;font-size:13px;border-radius:10px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tab .dot{top:3px;right:3px}
 .tab .ts{display:none}
+.bk{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 14px}
+.bk.due{border-color:#e98aa3;background:var(--pink)}
+.bk b{display:block;font-size:15px}.bk small{display:block;color:var(--mut);font-size:12.5px;line-height:1.35;margin-top:2px}
+.bkb{display:flex;flex-direction:column;gap:6px;flex:none}
+.bkb button,.bkb label{border:0;border-radius:12px;background:var(--em);color:var(--on-em);font-weight:700;padding:9px 14px;font-size:14px;text-align:center;position:relative;cursor:pointer}
+.bkb label{background:none;color:var(--ink);border:1px solid var(--line)}
+.bkb input{position:absolute;width:1px;height:1px;opacity:0}
 @media (max-width:599px){.tab .tl{display:none}.tab .ts{display:inline}.tab{font-size:12.5px;letter-spacing:-.15px;padding:8px 1px}}
 #foot{display:none!important}
 body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
@@ -223,7 +230,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 .sk-disp{margin:0}.sk-disp .dn{font-size:16px;background:#e0306f;color:#fff;border-radius:8px;padding:1px 6px;vertical-align:middle}
 .kp2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
-.kp.ex{grid-template-columns:repeat(3,1fr);margin-top:8px}
+.kp.ex{grid-template-columns:repeat(12,1fr);margin-top:8px}.kp.ex>button{grid-column:span 4}.kp.ex>button.q{grid-column:span 3}.kp.ex>button.wide{grid-column:1/-1}
 .kp button{min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:20px;font-weight:700;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .kp button i{font-style:normal;font-size:9px;font-weight:700;color:var(--mut);letter-spacing:.04em}
 .kp.dir button{background:var(--em2)}.kp.dir button[aria-pressed=true]{background:#e0306f;color:#fff;border-color:#e0306f}.kp.dir button[aria-pressed=true] i{color:#fff}
@@ -970,7 +977,9 @@ function skCats(c) {
 }
 /* calculations that show how each area was figured: horizontal strips, merged into rectangles */
 function skCalc(sh) {
-  const p = skPoly(sh); if (p.length < 3) return [];
+  if (sh.walls.length && sh.walls.every(w => w.arc && w.arc.d)) { const d = sh.walls[0].arc.d, a = Math.PI * d * d / 4; return [{a, txt: 'Circle: 3.1416 x ' + ft1(d / 2) + ' x ' + ft1(d / 2) + ' = ' + a.toFixed(1)}]; }
+  if (hasArc(sh)) { const {ch, arcs} = skArcs(sh), base = skCalc({...sh, walls: [], start: sh.start, _p: ch}); return [...base, ...arcs.map(x => ({a: x.sign * x.seg, txt: (x.sign < 0 ? 'Less arc' : 'Arc') + ' (chord ' + ft1(x.c) + ', rise ' + ft1(x.h) + ', radius ' + ft1(x.R) + ') = ' + (x.sign < 0 ? '-' : '') + x.seg.toFixed(1)}))]; }
+  const p = sh._p || skPoly(sh); if (p.length < 3) return [];
   const ys = p.map(q => q[1]).sort((a, b) => a - b).filter((y, i, A) => !i || y - A[i - 1] > 1e-6), pcs = [];
   for (let j = 0; j < ys.length - 1; j++) {
     const y0 = ys[j], y1 = ys[j + 1], ym = (y0 + y1) / 2, xs = [];
@@ -1008,7 +1017,7 @@ const skName = sh => sh.name || (sh.kind === 'Living' ? (sh.level === 'Bsmt' ? '
 function skPts(sh) { let x = sh.start.x, y = sh.start.y; const p = [[x, y]]; for (const w of sh.walls) { const g = (w.ang != null ? w.ang : DANG[w.dir]) * Math.PI / 180; x += Math.cos(g) * w.len; y += Math.sin(g) * w.len; p.push([x, y]); } return p; }
 function skPoly(sh) { const p = skPts(sh), l = p[p.length - 1]; if (p.length > 2 && Math.hypot(l[0] - p[0][0], l[1] - p[0][1]) < 0.05) p.pop(); return p; }
 function skGap(sh) { const p = skPts(sh), l = p[p.length - 1]; return Math.hypot(l[0] - p[0][0], l[1] - p[0][1]); }
-function skArea(sh) { if (!sh.closed) return 0; const p = skPoly(sh); let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(a) / 2; }
+function skArea(sh) { if (!sh.closed) return 0; if (sh.walls.length && sh.walls.every(w => w.arc && w.arc.d)) return Math.PI * sh.walls[0].arc.d * sh.walls[0].arc.d / 4; if (hasArc(sh)) { const {ch, arcs} = skArcs(sh); let a = 0; for (let i = 0; i < ch.length; i++) { const q = ch[(i + 1) % ch.length]; a += ch[i][0] * q[1] - q[0] * ch[i][1]; } return Math.abs(a) / 2 + arcs.reduce((s2, x) => s2 + x.sign * x.seg, 0); } const p = skPoly(sh); let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(a) / 2; }
 function skCtr(p) { let a = 0, cx = 0, cy = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length], f = p[i][0] * q[1] - q[0] * p[i][1]; a += f; cx += (p[i][0] + q[0]) * f; cy += (p[i][1] + q[1]) * f; } if (Math.abs(a) < 1e-6) return [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length]; return [cx / (3 * a), cy / (3 * a)]; }
 function skBounds(shapes, extra) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of extra || []) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } for (const sh of shapes) for (const [x, y] of skPts(sh)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } if (x0 === Infinity) return [-15, -15, 30, 30]; const pad = Math.max(5, Math.max(x1 - x0, y1 - y0) * 0.14), w = Math.max(x1 - x0 + 2 * pad, 24), h = Math.max(y1 - y0 + 2 * pad, 24); return [(x0 + x1 - w) / 2, (y0 + y1 - h) / 2, w, h]; }
 const segDist = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)); return Math.hypot(a[0] + u * dx - x, a[1] + u * dy - y); };
@@ -1082,7 +1091,9 @@ function skBody(o) {
     const last = p[p.length - 1], gap = skGap(sh);
     if (sh.closed && gap >= 0.25) front += `<line x1="${last[0]}" y1="${last[1]}" x2="${p[0][0]}" y2="${p[0][1]}" stroke="#e0306f" stroke-width="3" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/><text x="${(last[0] + p[0][0]) / 2}" y="${(last[1] + p[0][1]) / 2 - fs * 1.2}" font-size="${fs}" font-weight="800" fill="#e0306f" ${T}>off ${ft(gap)}'</text>`;
     const ctr = p.length > 2 ? skCtr(skPoly(sh)) : [p[0][0], p[0][1] + 1];
+    const amid = new Map(); { let i = 0; while (i < sh.walls.length) { const w = sh.walls[i]; if (!w.arc) { i++; continue; } let j = i; while (j + 1 < sh.walls.length && sh.walls[j + 1].arc && sh.walls[j + 1].arc.id === w.arc.id) j++; amid.set(i + Math.floor((j - i) / 2), w.arc.d ? ft1(w.arc.d) + "' dia" : ft1(w.arc.c) + "' arc"); i = j + 1; } }
     sh.walls.forEach((w, i) => {
+      if (w.arc && !amid.has(i) && !(o.sel && o.sel.s === si && o.sel.i === i)) return;
       const a = p[i], b = p[i + 1], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
       let nx = (a[1] - b[1]) / w.len, ny = (b[0] - a[0]) / w.len;
       if (nx * (mx - ctr[0]) + ny * (my - ctr[1]) < 0) { nx = -nx; ny = -ny; }
@@ -1090,7 +1101,7 @@ function skBody(o) {
       if (sel) back += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#e0306f" stroke-width="9" stroke-opacity=".5" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
       const rf = room ? -1 : 1, key = wkey(a, b);
       if (seen.has(key) && !sel) return; seen.add(key);
-      front += `<text x="${mx + nx * fs * 1.15 * rf}" y="${my + ny * fs * 1.15 * rf}" font-size="${room ? fs * 0.85 : fs * 1.05}" font-weight="600" fill="${sel ? '#e0306f' : '#0b0c0d'}" ${T}>${ft1(w.len)}'</text>`;
+      front += `<text x="${mx + nx * fs * 1.15 * rf}" y="${my + ny * fs * 1.15 * rf}" font-size="${room ? fs * 0.85 : fs * 1.05}" font-weight="600" fill="${sel ? '#e0306f' : '#0b0c0d'}" ${T}>${amid.has(i) ? amid.get(i) : ft1(w.len) + "'"}</text>`;
     });
     if (sh.closed) {
       const cuts = skCutsOf(sh, S), c = skLabelPos(sh, S); let r = isRect(sh), ar = Math.round(skArea(sh)).toLocaleString();
@@ -1143,13 +1154,13 @@ function skDisp() {
   const S = sk(), a = S.shapes[S.act], open = a && !a.closed && onFloor(a), len = parseLen(skBuf);
   const dn = skPDir ? DNAME[skPDir] : '';
   if (skMoveOn) { el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}${dn ? ' <span class="dn">' + dn + '</span>' : ''}</b><small>${len > 0 ? (dn ? 'Enter moves ' + ft(len) + ' ft ' + dn + ' without drawing' : 'Pick a direction, then Enter to move') : 'Move: tap an arrow to jump to the next corner, or type a distance, pick a direction, Enter'}</small>`; return; }
-  el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}${dn ? ' <span class="dn">' + dn + '</span>' : ''}</b><small>${/[×∠↱↰]/.test(skBuf) ? 'Tap Enter' : len > 0 && dn ? 'Enter adds ' + ft(len) + ' ft ' + dn : len > 0 ? 'Pick a direction, then Enter' : dn ? 'Type the length, then Enter' : open && a.walls.length ? 'Next wall: type the length, pick a direction, Enter' : 'Tap where the first wall starts, or type a length, pick a direction, Enter. 25 × 27 then Enter draws a box.'}</small>`;
+  el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}${dn ? ' <span class="dn">' + dn + '</span>' : ''}</b><small>${/×/.test(skBuf) ? 'Enter draws a box · Arc draws a curved wall (chord × rise) the way the arrow points' : /[∠↱↰]/.test(skBuf) ? 'Tap Enter' : len > 0 && dn ? 'Enter adds ' + ft(len) + ' ft ' + dn : len > 0 ? 'Pick a direction, then Enter' : dn ? 'Type the length, then Enter' : open && a.walls.length ? 'Next wall: type the length, pick a direction, Enter' : 'Tap where the first wall starts, or type a length, pick a direction, Enter. 25 × 27 then Enter draws a box.'}</small>`;
 }
 function skKeypad() {
   const k = (v, l, s, cls) => `<button data-skp="${v}" class="${cls || ''}">${l}${s ? `<i>${s}</i>` : ''}</button>`, dk = d => `<button data-skd="${d}" aria-pressed="${d === skPDir}">${ARROW[d]}<i>${DNAME[d]}</i></button>`;
   return `<div class="sk-disp" id="skDisp"></div><div class="kp2"><div class="kp">${['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.'].map(n => k(n, n)).join('')}${k('bs', '⌫')}${k("'", "'", 'FT')}${k('"', '"', 'IN')}${k('×', '×', 'BY')}</div>
   <div class="kp dir">${dk('UL')}${dk('U')}${dk('UR')}${dk('L')}<button data-skx="enter" class="ent">⏎<i>ENTER</i></button>${dk('R')}${dk('DL')}${dk('D')}${dk('DR')}</div></div>
-  <div class="kp ex">${k('∠', '∠', 'ANGLE')}${k('↱', '↱', 'TURN')}${k('↰', '↰', 'LEFT')}<button data-skx="bay">Bay<i>BAY</i></button><button data-skx="oct">⯃<i>OCT</i></button><button data-skx="circle">◯<i>CIRCLE</i></button><button data-skx="move" class="wide mv" aria-pressed="${skMoveOn}">✥ Move${skMoveOn ? ' is on: arrows jump to the next corner' : ' to the next point'}</button><button data-skx="undo" class="ur">↶<i>UNDO</i></button><button data-skx="cancel">✕<i>CANCEL</i></button><button data-skx="redo" class="ur">↷<i>REDO</i></button><button data-skx="close" class="pri wide">Close shape</button></div>`;
+  <div class="kp ex">${k('∠', '∠', 'ANGLE')}${k('↱', '↱', 'TURN')}${k('↰', '↰', 'LEFT')}<button data-skx="bay" class="q">Bay<i>BAY</i></button><button data-skx="arc" class="q">◠<i>ARC</i></button><button data-skx="oct" class="q">⯃<i>OCT</i></button><button data-skx="circle" class="q">◯<i>CIRCLE</i></button><button data-skx="move" class="wide mv" aria-pressed="${skMoveOn}">✥ Move${skMoveOn ? ' is on: arrows jump to the next corner' : ' to the next point'}</button><button data-skx="undo" class="ur">↶<i>UNDO</i></button><button data-skx="cancel">✕<i>CANCEL</i></button><button data-skx="redo" class="ur">↷<i>REDO</i></button><button data-skx="close" class="pri wide">Close shape</button></div>`;
 }
 function skTotals() {
   const S = sk(), t = glaTotals(cur), rows = [];
@@ -1226,12 +1237,19 @@ function skNextPoint(d) {
 }
 /* slide wall i of an area out (+) or in (-) by dist feet; the walls on each side follow, so a closed area stays closed */
 function skMoveWall(sh, i, dist) {
+  if (sh.walls[i] && sh.walls[i].arc) return false;
   const p = skPts(sh).map(q => [...q]), n = sh.walls.length, a = p[i], b = p[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
   let nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L; const c = skCtr(sh.closed ? skPoly(sh) : p);
   if (nx * ((a[0] + b[0]) / 2 - c[0]) + ny * ((a[1] + b[1]) / 2 - c[1]) < 0) { nx = -nx; ny = -ny; }
   const m = [nx * dist, ny * dist], loop = Math.hypot(p[n][0] - p[0][0], p[n][1] - p[0][1]) < 0.05, mv = j => { p[j][0] += m[0]; p[j][1] += m[1]; };
   mv(i); mv(i + 1); if (loop) { if (i === 0) mv(n); if (i + 1 === n) mv(0); }
-  const walls = sh.walls.map((w, j) => { const dx = p[j + 1][0] - p[j][0], dy = p[j + 1][1] - p[j][1]; return angWall(Math.hypot(dx, dy), Math.atan2(dy, dx) * 180 / Math.PI); });
+  /* straight walls are re-measured; an arc keeps its rise and stretches to its new end points */
+  const walls = [];
+  for (let j = 0; j < sh.walls.length;) {
+    const w = sh.walls[j];
+    if (w.arc && w.arc.c) { let k = j; while (k + 1 < sh.walls.length && sh.walls[k + 1].arc && sh.walls[k + 1].arc.id === w.arc.id) k++; const dx = p[k + 1][0] - p[j][0], dy = p[k + 1][1] - p[j][1], c = Math.hypot(dx, dy); if (Math.abs(w.arc.h) > c / 2) return false; walls.push(...arcWalls(c, w.arc.h, Math.atan2(dy, dx) * 180 / Math.PI, w.arc.id)); j = k + 1; continue; }
+    const dx = p[j + 1][0] - p[j][0], dy = p[j + 1][1] - p[j][1]; walls.push(angWall(Math.hypot(dx, dy), Math.atan2(dy, dx) * 180 / Math.PI)); j++;
+  }
   if (walls.some(w => w.len < 0.05)) return false;
   sh.start = {x: r2(p[0][0]), y: r2(p[0][1])}; sh.walls = walls; return true;
 }
@@ -1278,7 +1296,7 @@ function skShape(kind) {
   const n = parseLen(skBuf); if (!(n > 0)) return toast(kind === 'circle' ? 'Type the diameter first' : 'Type the side length first');
   skSnap(); let a = skOpen(); if (a && a.walls.length) return toast('Finish or close this outline first'); a = a || skNew();
   if (kind === 'oct') a.walls = [0, 45, 90, 135, 180, 225, 270, 315].map(g => angWall(n, g));
-  else { const N = 36, s = n * Math.sin(Math.PI / N); a.walls = Array.from({length: N}, (_, i) => angWall(s, i * 360 / N + 5)); }
+  else { const N = 36, s = n * Math.sin(Math.PI / N), id = 'c' + Math.random().toString(36).slice(2, 7); a.walls = Array.from({length: N}, (_, i) => ({...angWall(s, i * 360 / N + 5), arc: {id, d: r2(n)}})); }
   a.closed = true; skBuf = ''; save(); skDraw();
 }
 function skBay() {
@@ -1287,6 +1305,46 @@ function skBay() {
   skSnap(); const h = skHeading(a), dg = Math.SQRT2 * D;
   skAddWall(a, angWall(dg, h - 45)); skAddWall(a, angWall(W - 2 * D, h)); skAddWall(a, angWall(dg, h + 45)); save(); skDraw();
 }
+/* ARC: a curved wall from the current corner. Type chord × rise (or just the chord for a half circle), pick the arrow the chord runs, tap Arc.
+   It bows out to the outside when you walk the house clockwise; tap Arc again with nothing typed to bow it the other way. Area is exact: chord shape plus or minus the circular segment */
+function arcWalls(c, h, theta, id) {
+  const t = theta * Math.PI / 180, u = [Math.cos(t), Math.sin(t)], n = [Math.sin(t), -Math.cos(t)], H = Math.abs(h), sg = h < 0 ? -1 : 1;
+  const phi = 4 * Math.atan(2 * H / c), R = (c * c / 4 + H * H) / (2 * H), cy = H - R, N = Math.max(6, Math.min(36, Math.ceil(phi / (Math.PI / 18)))), P = [];
+  for (let k = 0; k <= N; k++) { const b = -phi / 2 + phi * k / N, lx = k === N ? c : k === 0 ? 0 : c / 2 + R * Math.sin(b), ly = k === 0 || k === N ? 0 : cy + R * Math.cos(b); P.push([lx * u[0] + ly * sg * n[0], lx * u[1] + ly * sg * n[1]]); }
+  const W = [];
+  for (let k = 0; k < N; k++) { const dx = P[k + 1][0] - P[k][0], dy = P[k + 1][1] - P[k][1]; W.push({ang: ((Math.atan2(dy, dx) * 180 / Math.PI) % 360 + 360) % 360, len: Math.hypot(dx, dy), arc: {id, c: r2(c), h: r2(h), th: r2(theta)}}); }
+  return W;
+}
+function skArc() {
+  const a = skOpen();
+  if (!skBuf.trim()) {
+    const w = a && a.walls[a.walls.length - 1]; if (!w || !w.arc || !w.arc.c) return toast('Type the chord × rise, like 12 × 3, pick an arrow, then Arc');
+    skSnap(); const id = w.arc.id; while (a.walls.length && a.walls[a.walls.length - 1].arc && a.walls[a.walls.length - 1].arc.id === id) a.walls.pop();
+    for (const x of arcWalls(w.arc.c, -w.arc.h, w.arc.th, id)) a.walls.push(x); delete a.fresh; save(); toast('Arc flipped'); return skDraw();
+  }
+  const [c, h0] = skBuf.split('×').map(parseLen), h = h0 > 0 ? h0 : c / 2;
+  if (!(c > 0 && c < 500)) return toast('Type the chord × rise, like 12 × 3, then Arc');
+  if (h > c / 2 + 0.001) return toast('The rise can be at most half the chord (a half circle)');
+  const th = skPDir ? DANG[skPDir] : a && a.walls.length ? skHeading(a) : null; if (th == null) return toast('Pick the arrow the arc\'s chord runs, then Arc');
+  skSnap(); const o = a || skNew(), id = 'a' + Math.random().toString(36).slice(2, 7);
+  delete o.fresh; for (const x of arcWalls(c, h, th, id)) o.walls.push(x); skBuf = '';
+  if (o.walls.length >= 3 && skGap(o) < 0.05) { o.closed = true; toast(skDoneMsg(o)); } else toast('Arc ' + ft1(c) + ' ft chord, ' + ft1(h) + ' ft rise. Tap Arc again to bow it the other way');
+  const q = o.closed ? [o.start.x, o.start.y] : skPts(o).slice(-1)[0]; skCurPt = [r2(q[0]), r2(q[1])];
+  save(); skDraw();
+}
+/* the walls of an area with each arc counted as its chord, plus the arcs' exact segment areas */
+function skArcs(sh) {
+  const p = skPts(sh), W = sh.walls, ch = [], arcs = [];
+  for (let i = 0; i < W.length;) {
+    ch.push(p[i]);
+    if (W[i].arc && W[i].arc.c) { let j = i; while (j + 1 < W.length && W[j + 1].arc && W[j + 1].arc.id === W[i].arc.id) j++; const A = W[i].arc, H = Math.abs(A.h), phi = 4 * Math.atan(2 * H / A.c), R = (A.c * A.c / 4 + H * H) / (2 * H); arcs.push({c: A.c, h: H, R, seg: R * R / 2 * (phi - Math.sin(phi)), mid: p[i + Math.floor((j - i + 1) / 2)]}); i = j + 1; }
+    else i++;
+  }
+  ch.push(p[p.length - 1]); if (ch.length > 2 && Math.hypot(ch[ch.length - 1][0] - ch[0][0], ch[ch.length - 1][1] - ch[0][1]) < 0.05) ch.pop();
+  for (const a of arcs) a.sign = inPoly(a.mid[0], a.mid[1], ch) ? -1 : 1;
+  return {ch, arcs};
+}
+const hasArc = sh => sh.walls.some(w => w.arc);
 function skCorner(wx, wy) {
   const S = sk(), t = 16 * skK; let best = null, bd = t;
   for (const sh of S.shapes) if (onFloor(sh)) for (const q of skPts(sh)) { const d = Math.hypot(q[0] - wx, q[1] - wy); if (d < bd) { bd = d; best = q; } }
@@ -1399,10 +1457,12 @@ function skBind() {
     if (x === 'enter') return skEnter();
     if (x === 'move') { skMoveOn = !skMoveOn; return skDraw(); }
     if (x === 'bay') return skBay();
+    if (x === 'arc') return skArc();
     if (x === 'oct' || x === 'circle') return skShape(x);
     if (x === 'cancel') { skBuf = ''; const o = skOpen(); if (o && !o.walls.length) { S.shapes.splice(S.shapes.indexOf(o), 1); S.act = -1; save(); return skDraw(); } return skDisp(); }
+    if (x === 'savewall' && skSel && S.shapes[skSel.s].walls[skSel.i].arc) { skSel = null; skDraw(); return toast('To change an arc, undo it and draw it again'); }
     if (x === 'savewall' && skSel) { const L = parseLen($('#skWallLen').value); if (L > 0 && L < 1000) { skSnap(); S.shapes[skSel.s].walls[skSel.i].len = r2(L); } skSel = null; save(); return skDraw(); }
-    if ((x === 'wallout' || x === 'wallin') && skSel) { const d = parseLen($('#skWallMv').value); skWallMv = $('#skWallMv').value; if (!(d > 0 && d < 200)) return toast('Type how many feet to move it'); skSnap(); if (!skMoveWall(S.shapes[skSel.s], skSel.i, x === 'wallout' ? d : -d)) { skUndo.pop(); return toast("Can't move it that far"); } save(); toast('Wall moved ' + (x === 'wallout' ? 'out ' : 'in ') + ft(d) + ' ft'); return skDraw(); }
+    if ((x === 'wallout' || x === 'wallin') && skSel) { const d = parseLen($('#skWallMv').value); skWallMv = $('#skWallMv').value; if (!(d > 0 && d < 200)) return toast('Type how many feet to move it'); skSnap(); if (!skMoveWall(S.shapes[skSel.s], skSel.i, x === 'wallout' ? d : -d)) { skUndo.pop(); return toast(S.shapes[skSel.s].walls[skSel.i].arc ? 'To change an arc, undo it and draw it again' : "Can't move it that far"); } save(); toast('Wall moved ' + (x === 'wallout' ? 'out ' : 'in ') + ft(d) + ' ft'); return skDraw(); }
     if (x === 'delwall' && skSel) { skSnap(); S.shapes[skSel.s].walls.splice(skSel.i, 1); S.doors = S.doors.filter(d => !(d.sid === S.shapes[skSel.s].id && d.wi === skSel.i)); skSel = null; save(); return skDraw(); }
     if (x === 'close') { const o = skOpen(); if (!o) return toast('Nothing open to close'); if (o.walls.length < 2) return toast('Draw at least 2 walls first'); skSnap(); let gp = skGap(o); if (gp >= 1) { const q = skPts(o), l = q[q.length - 1]; o.walls.push(angWall(gp, Math.atan2(q[0][1] - l[1], q[0][0] - l[0]) * 180 / Math.PI)); gp = 0; } o.closed = true; toast(gp >= 0.25 ? 'Walls miss by ' + ft(gp) + ' ft. Closed with a pink dashed line; recheck your measurements.' : skDoneMsg(o)); save(); return skDraw(); }
     if (x === 'delarea' && a) { if (skDelArm !== S.act) { skDelArm = S.act; b.textContent = 'Tap again to delete'; return; } skSnap(); S.doors = S.doors.filter(d => d.sid !== a.id); S.shapes.splice(S.act, 1); S.act = -1; skDelArm = -1; skSel = null; save(); return skDraw(); }
@@ -1475,13 +1535,16 @@ function missing(c) {
 
 /* ---------- views ---------- */
 async function showList() {
-  cur = null; location.hash = '';
+  cur = null; location.hash = ''; toast.add = null;
   list = (await all('insp')).sort((a, b) => b.updated - a.updated);
   $('#home').hidden = true; $('#tabs').hidden = true; $('#foot').hidden = true;
   $('#hsub').textContent = ''; $('#brand').hidden = false;
-  $('#view').innerHTML = `<button class="big" id="new">+ New inspection</button>` +
+  $('#view').innerHTML = `<button class="big" id="new">+ New inspection</button>` + (list.length || lastBk() ? backupBar(list) : `<div class="bk"><div><b>Moving from another phone?</b><small>Restore a backup file to bring your inspections over.</small></div><div class="bkb"><label>Restore<input type="file" accept=".zip,application/zip" id="bkFile"></label></div></div>`) +
     (list.length ? list.map(c => `<div class="lirow"><button class="li" data-id="${esc(c.id)}"><div><b>${esc(c.d.address || 'No address yet')}</b><small>${esc([c.d.city, c.d.inspDate, c.d.form].filter(Boolean).join(' · '))}</small></div><span class="pill ${c.status === 'Complete' ? 'done' : ''}">${esc(c.status)}</span></button><button class="lidel" data-del="${esc(c.id)}" aria-label="Delete ${esc(c.d.address || 'inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join('')
       : `<div class="empty">No inspections yet. Everything you enter stays on this phone, even with no signal, until you send it.</div>`);
+  const bn = $('#bkNow'); if (bn) bn.onclick = backupAll;
+  const bs = $('#bkSave'); if (bs) bs.onclick = bkSave;
+  const bf = $('#bkFile'); if (bf) bf.onchange = () => { if (bf.files[0]) restoreFrom(bf.files[0]); };
   $('#new').onclick = async () => { cur = blank(); await tx('insp', 'readwrite', s => s.put(cur)); openInsp(cur.id); };
   if (showList.after) setTimeout(showList.after, 0);
   for (const b of document.querySelectorAll('.li')) b.onclick = () => openInsp(b.dataset.id);
@@ -1692,6 +1755,11 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 
 /* ---------- package for Claude: zip with inspection.json, summary.txt, photos ---------- */
 /* the answers, section by section, labeled the way this form labels them */
+function skWallTxt(sh) {
+  const out = []; let i = 0; const W = sh.walls;
+  while (i < W.length) { const w = W[i]; if (w.arc) { let j = i; while (j + 1 < W.length && W[j + 1].arc && W[j + 1].arc.id === w.arc.id) j++; out.push(w.arc.d ? 'CIRCLE ' + ft(w.arc.d) + ' ft diameter' : 'ARC chord ' + ft(w.arc.c) + ' ft at ' + w.arc.th + ' deg, rise ' + ft(Math.abs(w.arc.h)) + ' ft' + (w.arc.h < 0 ? ' (bowed in)' : '')); i = j + 1; } else { out.push((w.dir ? w.dir : 'angle ' + r2(w.ang) + ' deg') + ' ' + ft(w.len)); i++; } }
+  return out.join(', ');
+}
 function formFields(d) {
   const fmt = v => Array.isArray(v) ? v.join(', ') : typeof v === 'object' && v ? (v.m ? (Array.isArray(v.m) ? v.m.join(', ') : v.m) : '') + (v.c ? ' / ' + v.c : '') : String(v);
   const out = [];
@@ -1711,7 +1779,7 @@ function summary() {
   L.push('', 'GLA above grade: ' + t.above + ' sf; basement: ' + t.bsmt + ' sf');
   for (const a of cur.areas) L.push('  ' + (a.name || 'Area') + ' (' + a.level + '): ' + a.l + ' x ' + a.w + (a.shape === 'Triangle' ? ' triangle' : '') + (a.sub ? ' SUBTRACT' : '') + ' = ' + Math.round(areaSf(a)) + ' sf');
   const S = cur.sketch;
-  if (S && S.shapes.length) { L.push('', 'Sketch (feet; walls walked from the start corner; U up, D down, L left, R right; angles in degrees clockwise from east):'); for (const sh of S.shapes) L.push('  ' + (S.blds && S.blds.length > 1 ? bldOf(S, sh.bld).name + ' - ' : '') + skName(sh) + ' [' + sh.kind + ', ' + SKLV[sh.level] + ', ' + skCat(sh) + ']: ' + (sh.closed ? Math.round(skNet(sh)) + ' sf' + (skCutsOf(sh).length ? ' net (gross ' + Math.round(skArea(sh)) + ' sf less ' + skCutsOf(sh).map(x => skName(x) + ' ' + Math.round(skArea(x))).join(', ') + ' cut out)' : '') : 'NOT CLOSED') + (sh.closed && skGap(sh) >= 0.25 ? ' (walls miss by ' + ft(skGap(sh)) + ' ft)' : '') + '; start ' + sh.start.x + ',' + sh.start.y + '; ' + sh.walls.map(w => (w.dir ? w.dir : 'angle ' + w.ang + ' deg') + ' ' + ft(w.len)).join(', ')); }
+  if (S && S.shapes.length) { L.push('', 'Sketch (feet; walls walked from the start corner; U up, D down, L left, R right; angles in degrees clockwise from east):'); for (const sh of S.shapes) L.push('  ' + (S.blds && S.blds.length > 1 ? bldOf(S, sh.bld).name + ' - ' : '') + skName(sh) + ' [' + sh.kind + ', ' + SKLV[sh.level] + ', ' + skCat(sh) + ']: ' + (sh.closed ? Math.round(skNet(sh)) + ' sf' + (skCutsOf(sh).length ? ' net (gross ' + Math.round(skArea(sh)) + ' sf less ' + skCutsOf(sh).map(x => skName(x) + ' ' + Math.round(skArea(x))).join(', ') + ' cut out)' : '') : 'NOT CLOSED') + (sh.closed && skGap(sh) >= 0.25 ? ' (walls miss by ' + ft(skGap(sh)) + ' ft)' : '') + '; start ' + sh.start.x + ',' + sh.start.y + '; ' + skWallTxt(sh)); }
   const ot = Object.entries(t.other); if (ot.length) L.push('Other areas: ' + ot.map(([k, v]) => k + ' ' + Math.round(v) + ' sf').join('; '));
   if (S && S.shapes.length) { L.push('Measured to ' + skMeas().toLowerCase() + ' walls per ANSI Z765-2021.' + ((S.labels || []).length ? ' Room labels: ' + S.labels.map(x => x.t + ' (' + SKLV[x.level] + ')').join(', ') : '')); for (const [c, tx] of skAnsi()) L.push('  ANSI ' + (c === 'ok' ? 'OK' : c === 'no' ? 'FIX' : 'tip') + ': ' + tx); }
   L.push('', 'Photos: ' + pics.length + ' (labels for ' + (isAz() ? 'apprAIz' : 'Titan') + ', in photo-addendum order; see inspection.json for each photo\'s Titan caption and apprAIz section)');
@@ -1748,6 +1816,69 @@ async function sendPkg() {
     if (navigator.canShare && navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: 'AppraisALL - ' + safe}); toast('Sent'); return; }
   } catch (e) { if (e && e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); toast('Saved to your downloads');
+}
+
+/* ---------- backup: every inspection and photo in one file you save to iCloud Drive or Google Drive; Restore puts them back on any phone ---------- */
+const BK = 'appraisall-backup'; let bkReady = null;
+const lastBk = () => { try { return +localStorage.getItem(BK) || 0; } catch (e) { return 0; } };
+async function zipBlobs(entries) {
+  const enc = new TextEncoder(), parts = [], cd = []; let off = 0;
+  for (const f of entries) {
+    const name = enc.encode(f.name), bytes = f.data || new Uint8Array(await f.blob.arrayBuffer()), crc = crc32(bytes), n = bytes.length;
+    const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint32(14, crc, true); h.setUint32(18, n, true); h.setUint32(22, n, true); h.setUint16(26, name.length, true);
+    parts.push(new Uint8Array(h.buffer), name, f.data || f.blob);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint32(16, crc, true); c.setUint32(20, n, true); c.setUint32(24, n, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+    cd.push(new Uint8Array(c.buffer), name); off += 30 + name.length + n;
+  }
+  const cdLen = cd.reduce((a, q) => a + q.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, entries.length, true); e.setUint16(10, entries.length, true); e.setUint32(12, cdLen, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cd, new Uint8Array(e.buffer)], {type: 'application/zip'});
+}
+/* reads a zip without loading it all: photos stay slices of the file until they're stored */
+async function unzip(file) {
+  const tail = new DataView(await file.slice(Math.max(0, file.size - 65557)).arrayBuffer()); let eo = -1;
+  for (let i = tail.byteLength - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { eo = i; break; }
+  if (eo < 0) throw new Error('not a zip');
+  const cnt = tail.getUint16(eo + 10, true), cdSize = tail.getUint32(eo + 12, true), cdOff = tail.getUint32(eo + 16, true), cdv = new DataView(await file.slice(cdOff, cdOff + cdSize).arrayBuffer()), dec = new TextDecoder(), out = {};
+  for (let i = 0, q = 0; i < cnt; i++) {
+    const method = cdv.getUint16(q + 10, true), csz = cdv.getUint32(q + 20, true), nl = cdv.getUint16(q + 28, true), xl = cdv.getUint16(q + 30, true), cl = cdv.getUint16(q + 32, true), lo = cdv.getUint32(q + 42, true);
+    const name = dec.decode(new Uint8Array(cdv.buffer, q + 46, nl)); q += 46 + nl + xl + cl;
+    const lh = new DataView(await file.slice(lo, lo + 30).arrayBuffer()), start = lo + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
+    out[name] = {method, blob: file.slice(start, start + csz)};
+  }
+  return out;
+}
+const unzipText = async en => en.method === 8 ? await new Response(en.blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text() : await en.blob.text();
+const unzipBlob = async en => en.method === 8 ? await new Response(en.blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob() : en.blob;
+async function backupAll() {
+  const ins = await all('insp'), ph = await all('photos'); if (!ins.length) return toast('Nothing to back up yet');
+  toast('Packing ' + ins.length + ' inspection' + (ins.length > 1 ? 's' : '') + ' and ' + ph.length + ' photos…');
+  const meta = ph.map(x => ({id: x.id, inspId: x.inspId, label: x.label, ts: x.ts, file: 'photos/' + x.id + '.jpg'}));
+  const entries = [{name: 'backup.json', data: new TextEncoder().encode(JSON.stringify({app: 'AppraisALL', kind: 'backup', version: 1, created: new Date().toISOString(), inspections: ins, photos: meta}))}, ...ph.map(x => ({name: 'photos/' + x.id + '.jpg', blob: x.blob}))];
+  const d = new Date(), stamp = today() + ' ' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
+  bkReady = new File([await zipBlobs(entries)], 'AppraisALL backup ' + stamp + '.zip', {type: 'application/zip'});
+  showList(); toast('Backup ready. Tap Save backup file');
+}
+/* a separate tap, so the iPhone share sheet always opens */
+async function bkSave() {
+  const file = bkReady; if (!file) return;
+  const done = () => { bkReady = null; try { localStorage.setItem(BK, String(Date.now())); } catch (e) {} showList(); };
+  try { if (navigator.canShare && navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: file.name}); toast('Backed up ' + (file.size / 1048576).toFixed(1) + ' MB'); return done(); } } catch (e) { if (e && e.name === 'AbortError') return toast('Backup not saved'); }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); toast('Backup saved to your downloads'); done();
+}
+async function restoreFrom(file) {
+  try {
+    const z = await unzip(file), j = z['backup.json'] ? JSON.parse(await unzipText(z['backup.json'])) : null;
+    if (!j || j.app !== 'AppraisALL' || !Array.isArray(j.inspections)) return toast('That file isn\'t an AppraisALL backup');
+    const have = new Map((await all('insp')).map(x => [x.id, x])), havePh = new Set((await all('photos')).map(x => x.id)); let ni = 0, np = 0;
+    for (const c of j.inspections) { const h = have.get(c.id); if (h && (h.updated || 0) >= (c.updated || 0)) continue; await tx('insp', 'readwrite', st => st.put(c)); ni++; }
+    for (const m of j.photos || []) { if (havePh.has(m.id) || !z[m.file]) continue; const blob = new Blob([await unzipBlob(z[m.file])], {type: 'image/jpeg'}); await tx('photos', 'readwrite', st => st.put({id: m.id, inspId: m.inspId, label: m.label, blob, ts: m.ts})); np++; }
+    toast(ni || np ? 'Restored ' + ni + ' inspection' + (ni === 1 ? '' : 's') + ' and ' + np + ' photo' + (np === 1 ? '' : 's') : 'Everything in that backup is already on this phone'); showList();
+  } catch (e) { toast('Could not read that backup file'); }
+}
+function backupBar(list) {
+  const t = lastBk(), ch = list.filter(c => (c.updated || 0) > t).length, when = t ? new Date(t).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '';
+  return `<div class="bk ${ch ? 'due' : ''}"><div><b>${t ? 'Backed up ' + esc(when) : 'Not backed up yet'}</b><small>${ch ? ch + ' inspection' + (ch > 1 ? 's' : '') + ' changed since. ' : ''}Back up saves everything (answers, sketches, photos) as one file: pick Save to Files, then iCloud Drive or Google Drive.</small></div><div class="bkb">${bkReady ? `<button id="bkSave">Save backup file (${(bkReady.size / 1048576).toFixed(1)} MB)</button>` : '<button id="bkNow">Back up</button>'}<label>Restore<input type="file" accept=".zip,application/zip" id="bkFile"></label></div></div>`;
 }
 
 /* ---------- wiring ---------- */

@@ -172,7 +172,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 .skx select.skp{max-width:36%;flex:1 1 auto}.skx .tb.ur{font-size:15px;padding:0 8px}.skx [data-skx=undo]:disabled,.skx [data-skx=redo]:disabled{opacity:.35}
 .skx .tb.pri{background:var(--em);color:var(--on-em);border-color:var(--em)}
 .sk-main{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
-.sk-rail{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.sk-rail{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px}
 .sk-rail button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 0 4px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:10px;font-weight:700;color:var(--ink);touch-action:manipulation}
 .sk-rail svg{width:20px;height:20px}
 .sk-rail button[aria-pressed=true]{background:var(--em);color:var(--on-em);border-color:var(--em)}
@@ -207,6 +207,10 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 .sk-areas button em{margin-left:auto;font-style:normal;color:var(--mut);font-weight:600}
 .sk-areas button[aria-pressed=true]{border-color:var(--em);box-shadow:inset 0 0 0 1px var(--em)}
 .sk-rooms{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sk-syms{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px;margin-top:8px}
+.sk-syms button{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:6px 2px;color:#0b0c0d;font-size:11px;font-weight:700}
+.sk-syms svg{width:40px;height:40px}.sk-syms .sym *{vector-effect:non-scaling-stroke}
+.sk-syms button[aria-pressed=true]{outline:3px solid #e0306f;outline-offset:-2px}
 .sk-rooms button{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 10px;font-weight:600;color:var(--ink);display:flex;gap:6px;align-items:baseline}
 .sk-rooms button em{font-style:normal;font-size:11px;color:var(--mut)}
 .sk-rooms button[aria-pressed=true]{background:var(--em);color:var(--on-em);border-color:var(--em)}.sk-rooms button[aria-pressed=true] em{color:inherit}
@@ -338,8 +342,8 @@ function SHOTS(c) {
   add('CO detector', 'CO DETECTOR', 'Carbon Monoxide Detector', PSEC.sup, 1);
   add('Water heater', 'WATER HEATER', 'Water Heater', PSEC.dis, 1);
   out[out.length - 3].h = 'Each bedroom, the hallway outside them, and every level'; out[out.length - 2].h = 'Outside the sleeping areas and on every level'; out[out.length - 1].h = 'Show both straps, or the tankless unit';
-  if (ex.includes('Pool')) add('Pool', 'POOL', 'Pool', PSEC.amen, 1);
-  if (ex.includes('Spa')) add('Spa', 'SPA', 'Spa', PSEC.amen, 1);
+  if (ex.includes('Pool') || kinds.has('Pool') || (S.items || []).some(x => x.name === 'Pool')) add('Pool', 'POOL', 'Pool', PSEC.amen, 1);
+  if (ex.includes('Spa') || kinds.has('Spa') || (S.items || []).some(x => x.name === 'Spa')) add('Spa', 'SPA', 'Spa', PSEC.amen, 1);
   for (const o of ['Porch', 'Patio', 'Deck', 'Balcony']) if ((d.outdoor || []).includes(o) || cnt(o) || kinds.has(o)) add(o, o.toUpperCase(), o, PSEC.amen);
   if ((d.garage && d.garage !== 'None') || cnt('Garage') || kinds.has('Garage') || bts.has('Detached garage')) add('Garage', 'GARAGE', 'Garage', PSEC.veh, 1);
   if (d.carport > 0 || kinds.has('Carport')) add('Carport', 'CARPORT', 'Carport', PSEC.veh, 1);
@@ -399,8 +403,8 @@ function glaTotals(c) {
 /* ---------- sketch: walk the walls on a keypad, like TOTAL Sketch keyboard entry. Feet; x right, y down ---------- */
 const DIRS = {U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0], UR: [Math.SQRT1_2, -Math.SQRT1_2], UL: [-Math.SQRT1_2, -Math.SQRT1_2], DR: [Math.SQRT1_2, Math.SQRT1_2], DL: [-Math.SQRT1_2, Math.SQRT1_2]};
 const ARROW = {UL: '↖', U: '↑', UR: '↗', L: '←', R: '→', DL: '↙', D: '↓', DR: '↘'};
-const KINDS = ['Living', 'Unfinished', 'ADU', 'Garage', 'Carport', 'Porch', 'Deck', 'Patio', 'Balcony', 'Open to below', 'Room', 'Other'];
-const KCOL = {Living: '#1d2024', Unfinished: '#8a6d3b', ADU: '#0b6fa4', Garage: '#59636b', Carport: '#59636b', Porch: '#b86e00', Deck: '#b86e00', Patio: '#b86e00', Balcony: '#b86e00', 'Open to below': '#c0306a', Room: '#3a4540', Other: '#7a45c4'};
+const KINDS = ['Living', 'Unfinished', 'ADU', 'Garage', 'Carport', 'Porch', 'Deck', 'Patio', 'Balcony', 'Pool', 'Spa', 'Open to below', 'Room', 'Other'];
+const KCOL = {Living: '#1d2024', Unfinished: '#8a6d3b', ADU: '#0b6fa4', Garage: '#59636b', Carport: '#59636b', Porch: '#b86e00', Deck: '#b86e00', Patio: '#b86e00', Balcony: '#b86e00', 'Open to below': '#c0306a', Room: '#3a4540', Other: '#7a45c4', Pool: '#1e88c8', Spa: '#1e88c8'};
 const LABELS = ['Living', 'Family', 'Dining', 'Kitchen', 'Nook', 'Bedroom', 'Primary bed', 'Bath', 'Half bath', 'Laundry', 'Closet', 'Hall', 'Foyer', 'Stairs', 'Up', 'Down', 'Office', 'Den', 'Bonus', 'Utility', 'Storage', 'Garage', 'Porch', 'Deck', 'Patio', 'Balcony', 'ADU', 'Open to below'];
 const ft1 = v => (Math.round(v * 10) / 10).toFixed(1);
 const CUTK = new Set(['Garage', 'Carport', 'Porch', 'Patio', 'Deck', 'Balcony', 'Unfinished', 'Other', 'Open to below']);
@@ -498,18 +502,51 @@ function skPoly(sh) { const p = skPts(sh), l = p[p.length - 1]; if (p.length > 2
 function skGap(sh) { const p = skPts(sh), l = p[p.length - 1]; return Math.hypot(l[0] - p[0][0], l[1] - p[0][1]); }
 function skArea(sh) { if (!sh.closed) return 0; const p = skPoly(sh); let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(a) / 2; }
 function skCtr(p) { let a = 0, cx = 0, cy = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length], f = p[i][0] * q[1] - q[0] * p[i][1]; a += f; cx += (p[i][0] + q[0]) * f; cy += (p[i][1] + q[1]) * f; } if (Math.abs(a) < 1e-6) return [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length]; return [cx / (3 * a), cy / (3 * a)]; }
-function skBounds(shapes) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const sh of shapes) for (const [x, y] of skPts(sh)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } if (x0 === Infinity) return [-15, -15, 30, 30]; const pad = Math.max(5, Math.max(x1 - x0, y1 - y0) * 0.14), w = Math.max(x1 - x0 + 2 * pad, 24), h = Math.max(y1 - y0 + 2 * pad, 24); return [(x0 + x1 - w) / 2, (y0 + y1 - h) / 2, w, h]; }
+function skBounds(shapes, extra) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of extra || []) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } for (const sh of shapes) for (const [x, y] of skPts(sh)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } if (x0 === Infinity) return [-15, -15, 30, 30]; const pad = Math.max(5, Math.max(x1 - x0, y1 - y0) * 0.14), w = Math.max(x1 - x0 + 2 * pad, 24), h = Math.max(y1 - y0 + 2 * pad, 24); return [(x0 + x1 - w) / 2, (y0 + y1 - h) / 2, w, h]; }
 const segDist = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)); return Math.hypot(a[0] + u * dx - x, a[1] + u * dy - y); };
 const inPoly = (x, y, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 
 /* ---------- sketch editor: buildings and floors on top, tools on the left, keypad / rooms / totals on the right ---------- */
 const BTYPES = ['Detached ADU', 'Unit', 'Dwelling', 'Detached garage', 'Outbuilding'];
-const TOOLS = [['select', 'Select'], ['draw', 'Draw'], ['rooms', 'Rooms'], ['doors', 'Doors'], ['erase', 'Erase'], ['text', 'Text'], ['stairs', 'Stairs'], ['pan', 'Pan']];
-const TICON = {select: 'M6 3l12 8-5.5 1.6L10 19z', draw: 'M4 20l4-1 11-11-3-3L5 16zM14 6l3 3', rooms: 'M4 4h16v16H4zM4 12h8V4M12 12v8', doors: 'M6 21V3h11v18M3 21h18M14 12h.01', erase: 'M8 20h12M4 15l9-9 6 6-7 7H8z', text: 'M5 7V4h14v3M12 4v16M9 20h6', stairs: 'M3 20h5v-5h5v-5h5V5h3', pan: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3'};
+const TOOLS = [['select', 'Select'], ['draw', 'Draw'], ['rooms', 'Rooms'], ['doors', 'Doors'], ['symbols', 'Symbols'], ['stairs', 'Stairs'], ['text', 'Text'], ['erase', 'Erase'], ['pan', 'Pan']];
+const TICON = {select: 'M6 3l12 8-5.5 1.6L10 19z', draw: 'M4 20l4-1 11-11-3-3L5 16zM14 6l3 3', rooms: 'M4 4h16v16H4zM4 12h8V4M12 12v8', doors: 'M6 21V3h11v18M3 21h18M14 12h.01', erase: 'M8 20h12M4 15l9-9 6 6-7 7H8z', text: 'M5 7V4h14v3M12 4v16M9 20h6', stairs: 'M3 20h5v-5h5v-5h5V5h3', symbols: 'M4 5h7v6H4zM15.5 8m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M4 15h16v5H4z', pan: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3'};
 const DANG = {R: 0, DR: 45, D: 90, DL: 135, L: 180, UL: 225, U: 270, UR: 315};
 const DNAME = {UL: 'NW', U: 'N', UR: 'NE', L: 'W', R: 'E', DL: 'SW', D: 'S', DR: 'SE'};
 const DOORS = {Door: 3, 'Sliding door': 6, Window: 3, Opening: 4, 'Garage door': 16};
-const ADDAREAS = [['Garage', 'Garage'], ['Carport', 'Carport'], ['Porch', 'Porch'], ['Patio', 'Patio'], ['Deck', 'Deck'], ['Balcony', 'Balcony'], ['Open to below', 'Open to below'], ['Unfinished', 'Unfinished area'], ['Room', 'Interior walls (room)']];
+const ADDAREAS = [['Garage', 'Garage'], ['Carport', 'Carport'], ['Porch', 'Porch'], ['Patio', 'Patio'], ['Deck', 'Deck'], ['Balcony', 'Balcony'], ['Pool', 'Pool'], ['Spa', 'Spa'], ['Open to below', 'Open to below'], ['Unfinished', 'Unfinished area'], ['Room', 'Interior walls (room)']];
+const T = (t, x, y, f) => `<text x="${x || 0}" y="${y || 0}" font-size="${f || 0.55}" text-anchor="middle" dominant-baseline="central" font-family="Helvetica,Arial,sans-serif" font-weight="700" fill="#0b0c0d" stroke="none">${t}</text>`;
+const SYM = {
+  'Toilet': [1.6, 2.5, () => `<rect x="-0.8" y="-1.25" width="1.6" height="0.7" rx="0.1"/><ellipse cx="0" cy="0.35" rx="0.72" ry="0.9"/>`],
+  'Bath sink': [2, 1.6, () => `<rect x="-1" y="-0.8" width="2" height="1.6"/><ellipse cx="0" cy="0.1" rx="0.62" ry="0.45"/>`],
+  'Kitchen sink': [3, 1.8, () => `<rect x="-1.5" y="-0.9" width="3" height="1.8"/><rect x="-1.3" y="-0.6" width="1.15" height="1.25" rx="0.15"/><rect x="0.15" y="-0.6" width="1.15" height="1.25" rx="0.15"/>`],
+  'Tub': [5, 2.5, () => `<rect x="-2.5" y="-1.25" width="5" height="2.5"/><rect x="-2.2" y="-0.95" width="4.4" height="1.9" rx="0.8"/>`],
+  'Shower': [3, 3, () => `<rect x="-1.5" y="-1.5" width="3" height="3"/><path d="M-1.5 -1.5L1.5 1.5M1.5 -1.5L-1.5 1.5"/><circle r="0.18"/>`],
+  'Range': [2.5, 2.2, () => `<rect x="-1.25" y="-1.1" width="2.5" height="2.2"/><circle cx="-0.6" cy="-0.5" r="0.35"/><circle cx="0.6" cy="-0.5" r="0.35"/><circle cx="-0.6" cy="0.5" r="0.35"/><circle cx="0.6" cy="0.5" r="0.35"/>`],
+  'Refrigerator': [3, 2.5, () => `<rect x="-1.5" y="-1.25" width="3" height="2.5"/>` + T('REF')],
+  'Dishwasher': [2, 2, () => `<rect x="-1" y="-1" width="2" height="2"/>` + T('DW')],
+  'Washer': [2.3, 2.3, () => `<rect x="-1.15" y="-1.15" width="2.3" height="2.3"/><circle r="0.8"/>` + T('W')],
+  'Dryer': [2.3, 2.3, () => `<rect x="-1.15" y="-1.15" width="2.3" height="2.3"/><circle r="0.8"/>` + T('D')],
+  'Water heater': [2, 2, () => `<circle r="1"/>` + T('WH')],
+  'Furnace': [2.5, 2, () => `<rect x="-1.25" y="-1" width="2.5" height="2"/>` + T('FAU')],
+  'Fireplace': [4, 1.6, () => `<rect x="-2" y="-0.8" width="4" height="1.6"/><path d="M-1.2 0.8L-0.8 -0.3H0.8L1.2 0.8"/>`],
+  'Bed': [5, 6.7, () => `<rect x="-2.5" y="-3.35" width="5" height="6.7"/><rect x="-2.2" y="-3.1" width="2" height="1" rx="0.3"/><rect x="0.2" y="-3.1" width="2" height="1" rx="0.3"/><path d="M-2.5 -1.6H2.5"/>`],
+  'Smoke detector': [1, 1, () => `<circle r="0.5"/>` + T('SD', 0, 0, 0.38)],
+  'CO detector': [1, 1, () => `<circle r="0.5"/>` + T('CO', 0, 0, 0.38)],
+  'Pool': [16, 32, () => `<rect x="-8" y="-16" width="16" height="32" rx="2.5" fill="#d8ecf8"/><path d="M-5 -4q1.5 -1 3 0t3 0t3 0M-5 0q1.5 -1 3 0t3 0t3 0M-5 4q1.5 -1 3 0t3 0t3 0" fill="none" stroke="#1e88c8"/>` + T('POOL', 0, -9, 1.6)],
+  'Spa': [7, 7, () => `<circle r="3.5" fill="#d8ecf8"/><circle r="2.4" fill="none"/>` + T('SPA', 0, 0, 1)],
+  'AC condenser': [3, 3, () => `<rect x="-1.5" y="-1.5" width="3" height="3"/><circle r="1.1"/>` + T('AC', 0, 0, 0.6)],
+  'Tree': [8, 8, () => `<path d="M0 -4C2 -4.5 4 -2 3.6 0C4.6 2 2 4.6 0 4C-2 4.6 -4.6 2 -3.6 0C-4.4 -2 -2 -4.5 0 -4Z" fill="#eef5ea" stroke="#3a6b35"/><circle r="0.4" fill="#3a6b35" stroke="none"/>`],
+  'Car': [6, 15, () => `<rect x="-3" y="-7.5" width="6" height="15" rx="1.6"/><rect x="-2.4" y="-4.2" width="4.8" height="2.6" rx="0.6"/><rect x="-2.4" y="2.4" width="4.8" height="2" rx="0.6"/>`],
+  'Shed': [8, 10, () => `<rect x="-4" y="-5" width="8" height="10"/><path d="M-4 -5L4 5M4 -5L-4 5" stroke-dasharray="0.6 0.6"/>` + T('SHED', 0, 0, 1)],
+  'Solar panel': [3.3, 5.4, () => `<rect x="-1.65" y="-2.7" width="3.3" height="5.4" fill="#e3e8f2"/><path d="M-1.65 -0.9H1.65M-1.65 0.9H1.65M0 -2.7V2.7"/>`],
+  'Fire pit': [4, 4, () => `<circle r="2"/><circle r="1.2"/>` + T('FP', 0, 0, 0.6)],
+  'Kitchen island': [3, 6, () => `<rect x="-1.5" y="-3" width="3" height="6"/>` + T('ISLAND', 0, 0, 0.5)],
+  'Sofa': [7, 3, () => `<rect x="-3.5" y="-1.5" width="7" height="3" rx="0.4"/><rect x="-3.1" y="-1.5" width="6.2" height="0.8"/><path d="M-1.05 -0.7V1.5M1.05 -0.7V1.5"/>`],
+  'Dining table': [6, 3.5, () => `<rect x="-2.2" y="-1" width="4.4" height="2" rx="0.3"/><rect x="-1.9" y="-1.75" width="1" height="0.6"/><rect x="0.9" y="-1.75" width="1" height="0.6"/><rect x="-1.9" y="1.15" width="1" height="0.6"/><rect x="0.9" y="1.15" width="1" height="0.6"/>`],
+  'North arrow': [2, 3, () => `<path d="M0 -1.5L0.8 1L0 0.4L-0.8 1Z" fill="#0b0c0d"/>` + T('N', 0, 1.55, 0.8)]
+};
+let skSym = 'Toilet';
+const itemSize = it => it.type === 'stairs' ? [3.5, 10] : (SYM[it.name] || [1, 1]).slice(0, 2);
 let skWallMv = '', skPDir = null, skCurPt = null, skMoveOn = false, skTool = 'select', skFloor = '1st', skBld = 'b1', skDoor = 'Door', skRoom = 'Bedroom', skRoomQ = '', skNote = '', skUndo = [], skRedo = [], skSheet = false;
 const skLevel = () => skFloor;
 const bldOf = (S, id) => (S.blds || []).find(b => b.id === id) || {id: 'b1', type: 'Main dwelling', name: 'Main dwelling'};
@@ -532,7 +569,7 @@ function skBody(o) {
     if (isOn && sh.closed && CUTK.has(sh.kind)) back += `<polygon points="${skPoly(sh).map(q => r2(q[0]) + ',' + r2(q[1])).join(' ')}" fill="#fff"/>`;
     const p = skPts(sh), col = KCOL[sh.kind] || '#555', op = isOn ? 1 : 0.18, isAct = si === o.act && !o.exp;
     const room = sh.kind === 'Room', hole = sh.kind === 'Open to below', dash = hole ? ' stroke-dasharray="7 5"' : '';
-    if (p.length > 1) { const pts = (sh.closed ? skPoly(sh) : p).map(q => r2(q[0]) + ',' + r2(q[1])).join(' '); back += sh.closed ? `<polygon points="${pts}" fill="${col}" fill-opacity="${room ? 0 : (isAct ? 0.16 : 0.08) * op}" stroke="${room ? '#3a3f45' : '#0b0c0d'}" stroke-opacity="${op}" stroke-width="${room ? 1.5 : isAct ? 3.5 : 2.5}"${dash} stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : `<polyline points="${pts}" fill="none" stroke="#0b0c0d" stroke-opacity="${op}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`; }
+    if (p.length > 1) { const pts = (sh.closed ? skPoly(sh) : p).map(q => r2(q[0]) + ',' + r2(q[1])).join(' '); back += sh.closed ? `<polygon points="${pts}" fill="${col}" fill-opacity="${room ? 0 : (sh.kind === 'Pool' || sh.kind === 'Spa' ? 0.3 : isAct ? 0.16 : 0.08) * op}" stroke="${room ? '#3a3f45' : '#0b0c0d'}" stroke-opacity="${op}" stroke-width="${room ? 1.5 : isAct ? 3.5 : 2.5}"${dash} stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` : `<polyline points="${pts}" fill="none" stroke="#0b0c0d" stroke-opacity="${op}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`; }
     if (!isOn) return;
     const last = p[p.length - 1], gap = skGap(sh);
     if (sh.closed && gap >= 0.25) front += `<line x1="${last[0]}" y1="${last[1]}" x2="${p[0][0]}" y2="${p[0][1]}" stroke="#e0306f" stroke-width="3" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/><text x="${(last[0] + p[0][0]) / 2}" y="${(last[1] + p[0][1]) / 2 - fs * 1.2}" font-size="${fs}" font-weight="800" fill="#e0306f" ${T}>off ${ft(gap)}'</text>`;
@@ -574,23 +611,25 @@ function skBody(o) {
   }
   if (!o.exp && skTool === 'draw') { const c = skCursor(), a = skOpen(); if (c && !(a && a.walls.length)) front += `<g stroke="#e0306f" stroke-width="2" vector-effect="non-scaling-stroke"><line x1="${c[0] - 14 * k}" y1="${c[1]}" x2="${c[0] + 14 * k}" y2="${c[1]}" vector-effect="non-scaling-stroke"/><line x1="${c[0]}" y1="${c[1] - 14 * k}" x2="${c[0]}" y2="${c[1] + 14 * k}" vector-effect="non-scaling-stroke"/></g><circle cx="${c[0]}" cy="${c[1]}" r="${6 * k}" fill="none" stroke="#e0306f" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`; }
   if (!o.exp && skTool === 'draw' && skPDir) { const st = skCursor(); if (st) { const L = parseLen(skBuf), n = L > 0 ? L : 3, g = DANG[skPDir] * Math.PI / 180, e2 = [st[0] + Math.cos(g) * n, st[1] + Math.sin(g) * n]; front += `<line x1="${st[0]}" y1="${st[1]}" x2="${e2[0]}" y2="${e2[1]}" stroke="#e0306f" stroke-width="3" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/>`; } }
+  for (const it of S.items) if (it.type === 'sym' && SYM[it.name] && it.level === o.level && (it.bld || 'b1') === o.bld) sym += `<g class="sym" transform="translate(${it.x} ${it.y}) rotate(${it.rot || 0})" fill="#fff" stroke="#0b0c0d" stroke-width="1.2">${SYM[it.name][2]()}</g>`;
   for (const L of S.labels) if (L.level === o.level && (L.bld || 'b1') === o.bld) front += `<text x="${L.x}" y="${L.y}" font-size="${L.note ? fs * 0.95 : fs * 1.15}" font-style="italic" font-weight="${L.note ? 400 : 500}" fill="${L.note ? '#5c6268' : '#0b0c0d'}" ${T}>${esc(L.t)}</text>`;
   return grid + back + sym + dots + front;
 }
 let skView = null, skK = 1, skVB = [-15, -15, 30, 30], skSel = null, skMove = false, skBuf = '', skDelArm = -1, glaMode = null, skLab = null;
-function skFitVB(S) { const f = S.shapes.filter(s => (s.bld || 'b1') === skBld); return skBounds(f.length ? f : S.shapes); }
+const skExtra = (S, level, bid) => { const out = []; for (const it of S.items || []) if ((level == null || it.level === level) && (it.bld || 'b1') === bid) { const [w, h] = itemSize(it), m = Math.max(w, h) / 2; out.push([it.x - m, it.y - m], [it.x + m, it.y + m]); } for (const L of S.labels || []) if ((level == null || L.level === level) && (L.bld || 'b1') === bid) out.push([L.x - 2, L.y - 1], [L.x + 2, L.y + 1]); return out; };
+function skFitVB(S) { const f = S.shapes.filter(s => (s.bld || 'b1') === skBld); return skBounds(f.length ? f : S.shapes, skExtra(S, null, skBld)); }
 function skDraw() {
   const can = $('#skCan'); if (!can) return;
   const S = sk(); if (!S.blds.some(b => b.id === skBld)) skBld = S.blds[0].id;
   const cw = can.clientWidth || 360, ch = can.clientHeight || 320, fv = skFitVB(S), vb = skView || fv;
   skVB = vb; skK = Math.max(vb[2] / cw, vb[3] / ch);
   const vis = [vb[0] + vb[2] / 2 - cw * skK / 2, vb[1] + vb[3] / 2 - ch * skK / 2, cw * skK, ch * skK];
-  can.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.map(r2).join(' ')}" preserveAspectRatio="xMidYMid meet">${skBody({k: skK, level: skFloor, bld: skBld, sel: skSel, act: S.act, vis})}</svg>`;
+  can.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.map(r2).join(' ')}" preserveAspectRatio="xMidYMid meet"><style>.sym *{vector-effect:non-scaling-stroke}</style>${skBody({k: skK, level: skFloor, bld: skBld, sel: skSel, act: S.act, vis})}</svg>`;
   const z = $('#skZ'); if (z) z.textContent = Math.round(Math.max(fv[2] / cw, fv[3] / ch) / skK * 100) + '%';
   if (!skDraw.quick) skUI();
 }
 const skCanvas = () => { skDraw.quick = true; try { skDraw(); } finally { skDraw.quick = false; } };
-const HINTS = {select: 'Select: tap a wall or area, drag a label to move it', draw: 'Draw: tap each corner, or type lengths on the keypad', rooms: 'Rooms: pick a label, tap to place, drag to move', doors: 'Doors / windows: pick one, then tap a wall', erase: 'Erase: tap a label, door, stairs or area', text: 'Text: type a note, then tap the drawing', stairs: 'Stairs: tap to place, tap again to turn', pan: 'Pan: drag to move, pinch to zoom'};
+const HINTS = {select: 'Select: tap a wall or area, drag a label to move it', draw: 'Draw: tap each corner, or type lengths on the keypad', rooms: 'Rooms: pick a label, tap to place, drag to move', doors: 'Doors / windows: pick one, then tap a wall', erase: 'Erase: tap a label, door, stairs or area', text: 'Text: type a note, then tap the drawing', stairs: 'Stairs: tap to place, tap again to turn', symbols: 'Symbols: pick one, tap to place, tap it to turn, drag to move', pan: 'Pan: drag to move, pinch to zoom'};
 function skDisp() {
   const el = $('#skDisp'); if (!el) return;
   const S = sk(), a = S.shapes[S.act], open = a && !a.closed && onFloor(a), len = parseLen(skBuf);
@@ -639,6 +678,7 @@ function skSidePanel() {
   }
   if (skTool === 'doors') return `<div class="card"><b>Doors and windows</b><div class="sk-rooms">${Object.keys(DOORS).map(d => `<button data-skdoor="${d}" aria-pressed="${d === skDoor}">${d}<em>${DOORS[d]} ft</em></button>`).join('')}</div><small class="note">Tap a wall to place it. Erase removes one.</small></div>`;
   if (skTool === 'text') return `<div class="card"><b>Text</b><input class="inp" id="skNoteIn" value="${esc(skNote)}" placeholder="Type a note, then tap the drawing"></div>`;
+  if (skTool === 'symbols') return `<div class="card"><b>Symbols</b><div class="sk-syms">${Object.keys(SYM).map(n => { const [w, h] = SYM[n], m = Math.max(w, h) * 0.62; return `<button data-sksym="${esc(n)}" aria-pressed="${n === skSym}"><svg viewBox="${-m} ${-m} ${2 * m} ${2 * m}"><g class="sym" fill="#fff" stroke="#0b0c0d" stroke-width="1.2">${SYM[n][2]()}</g></svg><span>${esc(n)}</span></button>`; }).join('')}</div><small class="note">Tap the drawing to place it at real size. Tap a placed symbol to turn it 90°, drag it to move it, Erase removes it.</small></div>`;
   if (skTool === 'stairs') return `<div class="card"><b>Stairs</b><p class="note" style="margin:4px 0 0">Tap to place a 3.5 × 10 ft run; tap it again to turn it. Under ANSI the stairs count on the floor they go down from.</p></div>`;
   if (skTool === 'erase') return `<div class="card"><b>Erase</b><p class="note" style="margin:4px 0 0">Tap a label, door, window, stairs or a whole area to remove it. Undo at the top brings it back.</p></div>`;
   if (skTool === 'pan') return `<div class="card"><b>Pan</b><p class="note" style="margin:4px 0 0">Drag to move around, pinch to zoom. Taps do nothing in this mode.</p></div>`;
@@ -747,6 +787,7 @@ function skCorner(wx, wy) {
 function areaLabelAt(S, wx, wy) { const fz = 13 * skK; for (let si = S.shapes.length - 1; si >= 0; si--) { const sh = S.shapes[si]; if (!onFloor(sh) || !sh.closed) continue; const c = skLabelPos(sh, S); if (Math.abs(c[0] - wx) < Math.max(skName(sh).length * fz * 0.42, 14 * skK) && Math.abs(c[1] - wy) < fz * (sh.kind === 'Room' ? 0.8 : 1.9)) return si; } return -1; }
 function labelAt(S, wx, wy) { const fz = 13 * skK; return S.labels.findIndex(L => L.level === skFloor && (L.bld || 'b1') === skBld && Math.abs(L.x - wx) < Math.max(L.t.length * fz * 0.32, 10 * skK) && Math.abs(L.y - wy) < fz * 0.8); }
 function doorAt(S, wx, wy) { return S.doors.findIndex(d => { const sh = S.shapes.find(x => x.id === d.sid); if (!sh || !onFloor(sh) || !sh.walls[d.wi]) return false; const [a, b] = wallVec(sh, d.wi); return Math.hypot(a[0] + (b[0] - a[0]) * d.t - wx, a[1] + (b[1] - a[1]) * d.t - wy) < Math.max(d.w / 2, 16 * skK); }); }
+function itemAt(S, wx, wy, type) { return S.items.findIndex(it => { if ((type && it.type !== type) || it.level !== skFloor || (it.bld || 'b1') !== skBld) return false; const [w, h] = itemSize(it), r = -(it.rot || 0) * Math.PI / 180, dx = wx - it.x, dy = wy - it.y, lx = dx * Math.cos(r) - dy * Math.sin(r), ly = dx * Math.sin(r) + dy * Math.cos(r), pad = 8 * skK; return Math.abs(lx) <= w / 2 + pad && Math.abs(ly) <= h / 2 + pad; }); }
 function stairsAt(S, wx, wy) { return S.items.findIndex(it => { if (it.type !== 'stairs' || it.level !== skFloor || (it.bld || 'b1') !== skBld) return false; const r = -(it.rot || 0) * Math.PI / 180, dx = wx - it.x, dy = wy - it.y, lx = dx * Math.cos(r) - dy * Math.sin(r), ly = dx * Math.sin(r) + dy * Math.cos(r); return Math.abs(lx) <= 1.9 && Math.abs(ly) <= 5.1; }); }
 function wallAt(S, wx, wy) { let hit = null, hd = 18 * skK; S.shapes.forEach((sh, si) => { if (!onFloor(sh)) return; const p = skPts(sh); sh.walls.forEach((w, i) => { const d = segDist(wx, wy, p[i], p[i + 1]); if (d < hd) { hd = d; hit = {s: si, i, p: p[i], q: p[i + 1]}; } }); }); return hit; }
 function areaAt(S, wx, wy) { for (let si = S.shapes.length - 1; si >= 0; si--) { const sh = S.shapes[si]; if (onFloor(sh) && sh.closed && inPoly(wx, wy, skPoly(sh))) return si; } return -1; }
@@ -768,11 +809,12 @@ function skTap(wx, wy) {
     skSnap(); S.labels.push({x: r2(wx), y: r2(wy), t, level: skFloor, bld: skBld, ...(skTool === 'text' ? {note: true} : {})}); save(); return skDraw();
   }
   if (skTool === 'doors') { const h = wallAt(S, wx, wy); if (!h) return toast('Tap right on a wall'); const sh = S.shapes[h.s], L = sh.walls[h.i].len, dx = h.q[0] - h.p[0], dy = h.q[1] - h.p[1]; let t = ((wx - h.p[0]) * dx + (wy - h.p[1]) * dy) / (L * L); const w = Math.min(DOORS[skDoor], L), m = w / 2 / L; t = Math.max(m, Math.min(1 - m, t)); skSnap(); S.doors.push({sid: sh.id, wi: h.i, t: r2(t), type: skDoor, w}); save(); return skDraw(); }
+  if (skTool === 'symbols') { const i = itemAt(S, wx, wy, 'sym'); skSnap(); if (i >= 0) S.items[i].rot = ((S.items[i].rot || 0) + 90) % 360; else S.items.push({type: 'sym', name: skSym, x: r2(wx), y: r2(wy), rot: 0, level: skFloor, bld: skBld}); save(); return skDraw(); }
   if (skTool === 'stairs') { const i = stairsAt(S, wx, wy); skSnap(); if (i >= 0) S.items[i].rot = ((S.items[i].rot || 0) + 90) % 360; else S.items.push({type: 'stairs', x: r2(wx), y: r2(wy), rot: 0, level: skFloor, bld: skBld}); save(); return skDraw(); }
   if (skTool === 'erase') {
     let i = labelAt(S, wx, wy); if (i >= 0) { skSnap(); S.labels.splice(i, 1); save(); return skDraw(); }
     i = doorAt(S, wx, wy); if (i >= 0) { skSnap(); S.doors.splice(i, 1); save(); return skDraw(); }
-    i = stairsAt(S, wx, wy); if (i >= 0) { skSnap(); S.items.splice(i, 1); save(); return skDraw(); }
+    i = itemAt(S, wx, wy); if (i >= 0) { skSnap(); S.items.splice(i, 1); save(); return skDraw(); }
     i = areaAt(S, wx, wy); if (i >= 0) { skSnap(); const id = S.shapes[i].id; S.shapes.splice(i, 1); S.doors = S.doors.filter(d => d.sid !== id); S.act = -1; save(); toast('Area removed. Undo brings it back.'); return skDraw(); }
     const h = wallAt(S, wx, wy); if (h && !S.shapes[h.s].closed) { skSnap(); S.shapes[h.s].walls.splice(h.i, 1); save(); return skDraw(); }
     return;
@@ -789,9 +831,10 @@ function skPan(can) { /* one finger drags, two fingers pinch; a tap picks a wall
   const reset = () => { const Q = [...P.values()]; g = {n: Q.length, q: Q.map(p => [...p]), vb: [...(skView || skVB)], k: skK, moved: g ? g.moved : false}; if (Q.length >= 2) { g.w = world((Q[0][0] + Q[1][0]) / 2, (Q[0][1] + Q[1][1]) / 2); g.d = Math.hypot(Q[0][0] - Q[1][0], Q[0][1] - Q[1][1]) || 1; } };
   can.onpointerdown = e => {
     try { can.setPointerCapture(e.pointerId); } catch (x) {} if (!P.size) g = null; P.set(e.pointerId, [e.clientX, e.clientY]); reset(); if (P.size > 1) { g.moved = true; return; }
-    if (['select', 'rooms', 'text'].includes(skTool)) {
-      const S = sk(), [wx, wy] = world(e.clientX, e.clientY), i = labelAt(S, wx, wy);
-      if (i >= 0) g.drag = {L: S.labels[i], dx: S.labels[i].x - wx, dy: S.labels[i].y - wy};
+    if (['select', 'rooms', 'text', 'symbols', 'stairs'].includes(skTool)) {
+      const S = sk(), [wx, wy] = world(e.clientX, e.clientY), i = labelAt(S, wx, wy), j = itemAt(S, wx, wy);
+      if (j >= 0 && (skTool !== 'rooms' && skTool !== 'text' || i < 0)) g.drag = {L: S.items[j], dx: S.items[j].x - wx, dy: S.items[j].y - wy};
+      else if (i >= 0) g.drag = {L: S.labels[i], dx: S.labels[i].x - wx, dy: S.labels[i].y - wy};
       else { const si = areaLabelAt(S, wx, wy); if (si >= 0) { const p = skLabelPos(S.shapes[si], S); g.drag = {sh: S.shapes[si], dx: p[0] - wx, dy: p[1] - wy}; } }
     }
   };
@@ -805,7 +848,7 @@ function skPan(can) { /* one finger drags, two fingers pinch; a tap picks a wall
     if (!P.has(e.pointerId)) return; P.delete(e.pointerId);
     if (!P.size) {
       if (g && g.drag && g.moved) { save(); g = null; return skDraw(); }
-      if (g && !g.moved && !(g.drag && skTool !== 'select')) skTap(...world(e.clientX, e.clientY));
+      if (g && !g.moved && !(g.drag && !['select', 'symbols', 'stairs'].includes(skTool))) skTap(...world(e.clientX, e.clientY));
       g = null;
     } else reset();
   };
@@ -830,6 +873,7 @@ function skBind() {
     if (ds.ska !== undefined) { S.act = +ds.ska; skSel = null; if (skTool !== 'draw') skTool = 'select'; return skDraw(); }
     if (ds.skroom) { skRoom = ds.skroom; return skDraw(); }
     if (ds.skdoor) { skDoor = ds.skdoor; return skDraw(); }
+    if (ds.sksym) { skSym = ds.sksym; return skDraw(); }
     if (ds.skaddarea) { skSnap(); skNew(ds.skaddarea); skTool = 'draw'; skBuf = ''; save(); toast('Tap the first corner of the ' + ds.skaddarea.toLowerCase() + ', or type 20 × 20 and Enter'); return skDraw(); }
     if (ds.skaddfloor) {
       const v = ds.skaddfloor; skSnap();
@@ -881,7 +925,7 @@ function skExport(level, bid) {
   const S = sk(), shapes = S.shapes.filter(s => s.level === level && (s.bld || 'b1') === bid && s.walls.length);
   if (!shapes.length) return null;
   const sub = {...cur, areas: [], sketch: {...S, shapes: S.shapes.filter(s => (s.bld || 'b1') === bid)}}, C = skCats(sub), bname = bldOf(S, bid).name;
-  const vb = skBounds(shapes), k = vb[2] / 900, fs = 12 * k, lh = fs * 1.6, top = vb[1] - fs * 3.2, g = Math.round(C.glaBy[level] || 0), lines = [];
+  const vb = skBounds(shapes, skExtra(S, level, bid)), k = vb[2] / 900, fs = 12 * k, lh = fs * 1.6, top = vb[1] - fs * 3.2, g = Math.round(C.glaBy[level] || 0), lines = [];
   for (const sh of shapes) { if (!sh.closed || sh.kind === 'Room') continue; lines.push([skName(sh) + ': ' + skCat(sh), 1, 0]); for (const q of skCalc(sh)) lines.push([q.txt, 0, 1]); for (const x of skCutsOf(sh)) lines.push(['Less ' + skName(x).toLowerCase() + ' cut out: ' + skArea(x).toFixed(1), 0, 1]); const ar = Math.round(skNet(sh)), u5 = Math.round(Math.min(ar, +sh.under5 || 0));
     lines.push([sh.kind === 'Open to below' ? 'Subtracted from GLA: ' + ar.toLocaleString() + ' sf' : aboveLiv(sh) && sh.ceil === 'sloped' && +sh.over7 >= skArea(sh) / 2 && u5 ? 'Total ' + ar.toLocaleString() + ' sf, less ' + u5 + ' sf under 5 ft = ' + (ar - u5).toLocaleString() + ' sf GLA' : 'Total ' + ar.toLocaleString() + ' sf', 0, 1]); }
   if (level !== 'Bsmt' && g) lines.push(['GLA, ' + SKLV[level] + ': ' + g.toLocaleString() + ' sf', 1, 0]);
@@ -889,7 +933,7 @@ function skExport(level, bid) {
   const calcY = vb[1] + vb[3] + fs, box = [vb[0], top, vb[2], vb[3] + fs * 3.2 + lines.length * lh + fs * 2], W = 1400, H = Math.round(W * box[3] / box[2]);
   const calc = lines.map(([t, b, ind], i) => `<text x="${vb[0] + fs * (ind ? 4 : 2)}" y="${calcY + i * lh}" font-size="${fs}" font-weight="${b ? 800 : 500}" fill="#0b0f0d" dominant-baseline="hanging" font-family="Helvetica,Arial,sans-serif">${esc(t)}</text>`).join('');
   const title = (cur.d.address || 'Sketch') + (S.blds.length > 1 ? ' · ' + bname : '') + ' · ' + SKLV[level] + (g ? ' · GLA ' + g.toLocaleString() + ' sf' : '');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${box.map(r2).join(' ')}"><rect x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" fill="#fff"/><text x="${box[0] + box[2] / 2}" y="${top + fs * 1.6}" font-size="${fs * 1.3}" font-weight="800" fill="#0b0f0d" text-anchor="middle" dominant-baseline="central" font-family="Helvetica,Arial,sans-serif">${esc(title)}</text>${skBody({k, level, bld: bid, exp: true, act: -1})}<line x1="${vb[0] + fs * 2}" y1="${calcY - fs * 0.6}" x2="${vb[0] + vb[2] - fs * 2}" y2="${calcY - fs * 0.6}" stroke="#cfd8d3" stroke-width="1" vector-effect="non-scaling-stroke"/>${calc}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="${box.map(r2).join(' ')}"><rect x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" fill="#fff"/><style>.sym *{vector-effect:non-scaling-stroke}</style><text x="${box[0] + box[2] / 2}" y="${top + fs * 1.6}" font-size="${fs * 1.3}" font-weight="800" fill="#0b0f0d" text-anchor="middle" dominant-baseline="central" font-family="Helvetica,Arial,sans-serif">${esc(title)}</text>${skBody({k, level, bld: bid, exp: true, act: -1})}<line x1="${vb[0] + fs * 2}" y1="${calcY - fs * 0.6}" x2="${vb[0] + vb[2] - fs * 2}" y2="${calcY - fs * 0.6}" stroke="#cfd8d3" stroke-width="1" vector-effect="non-scaling-stroke"/>${calc}</svg>`;
   return {svg, W, H, name: (bid === 'b1' ? '' : bname.replace(/[^A-Za-z0-9]+/g, '-') + '-') + level};
 }
 async function svgPng(svg, W, H) {
@@ -1086,7 +1130,7 @@ async function sendPkg() {
   let n = 1;
   const az = isAz(), SL = SHOTS(cur), idx = k => { const i = SL.findIndex(x => x.k === k); return i < 0 ? 999 : i; };
   for (const p of [...pics].sort((a, b) => idx(a.label) - idx(b.label) || a.ts - b.ts)) { const sl = SL.find(x => x.k === p.label) || {t: p.label.toUpperCase(), a: p.label, s: PSEC.sup}, cap = capOf(sl, az), nm = 'photos/' + String(n++).padStart(2, '0') + '-' + cap.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.jpg'; files.push({name: nm, data: new Uint8Array(await p.blob.arrayBuffer())}); meta.push({file: nm, box: p.label, caption: cap, titanCaption: sl.t, appraizType: sl.a, appraizSection: sl.s, taken: new Date(p.ts).toISOString()}); }
-  const json = {app: 'AppraisALL', version: 1, id: cur.id, status: cur.status, created: cur.created, updated: cur.updated, answers: d, areas: cur.areas.map(a => ({...a, sf: Math.round(areaSf(a))})), gla: {aboveGrade: t.above, basement: t.bsmt, other: Object.fromEntries(Object.entries(t.other).map(([k, v]) => [k, Math.round(v)]))}, sketch: cur.sketch && cur.sketch.shapes.length ? {units: 'feet', standard: 'ANSI Z765-2021', buildings: cur.sketch.blds, doorsAndWindows: cur.sketch.doors, stairs: cur.sketch.items, measuredTo: skMeas() + ' walls', axes: 'x to the right, y down; walls walked in order from start', labels: cur.sketch.labels || [], ansiCheck: skAnsi().map(([c, tx]) => ({status: c, text: tx})), shapes: cur.sketch.shapes.map(sh => ({id: sh.id, building: bldOf(cur.sketch, sh.bld).name, name: skName(sh), kind: sh.kind, level: SKLV[sh.level], category: skCat(sh), ceiling: sh.ceil || 'ok', sqftOver7ft: sh.over7 || null, sqftUnder5ft: sh.under5 || null, connected: sh.conn !== false, closed: !!sh.closed, sf: Math.round(skArea(sh)), netSf: Math.round(skNet(sh)), cutOuts: skCutsOf(sh).map(x => x.id), calculations: skCalc(sh).map(q => q.txt), wallsMissBy: r2(skGap(sh)), start: sh.start, walls: sh.walls, points: skPts(sh).map(q => [r2(q[0]), r2(q[1])])}))} : null, photos: meta, missing: missing(cur).map(x => x.label)};
+  const json = {app: 'AppraisALL', version: 1, id: cur.id, status: cur.status, created: cur.created, updated: cur.updated, answers: d, areas: cur.areas.map(a => ({...a, sf: Math.round(areaSf(a))})), gla: {aboveGrade: t.above, basement: t.bsmt, other: Object.fromEntries(Object.entries(t.other).map(([k, v]) => [k, Math.round(v)]))}, sketch: cur.sketch && cur.sketch.shapes.length ? {units: 'feet', standard: 'ANSI Z765-2021', buildings: cur.sketch.blds, doorsAndWindows: cur.sketch.doors, symbolsAndStairs: cur.sketch.items, measuredTo: skMeas() + ' walls', axes: 'x to the right, y down; walls walked in order from start', labels: cur.sketch.labels || [], ansiCheck: skAnsi().map(([c, tx]) => ({status: c, text: tx})), shapes: cur.sketch.shapes.map(sh => ({id: sh.id, building: bldOf(cur.sketch, sh.bld).name, name: skName(sh), kind: sh.kind, level: SKLV[sh.level], category: skCat(sh), ceiling: sh.ceil || 'ok', sqftOver7ft: sh.over7 || null, sqftUnder5ft: sh.under5 || null, connected: sh.conn !== false, closed: !!sh.closed, sf: Math.round(skArea(sh)), netSf: Math.round(skNet(sh)), cutOuts: skCutsOf(sh).map(x => x.id), calculations: skCalc(sh).map(q => q.txt), wallsMissBy: r2(skGap(sh)), start: sh.start, walls: sh.walls, points: skPts(sh).map(q => [r2(q[0]), r2(q[1])])}))} : null, photos: meta, missing: missing(cur).map(x => x.label)};
   if (cur.sketch) for (const b of sk().blds) for (const lv of Object.keys(SKLV)) { const x = skExport(lv, b.id); if (!x) continue; files.push({name: 'sketch-' + x.name + '.svg', data: enc.encode(x.svg)}); const png = await svgPng(x.svg, x.W, x.H); if (png) files.push({name: 'sketch-' + x.name + '.png', data: png}); }
   files.unshift({name: 'summary.txt', data: enc.encode(summary())}, {name: 'inspection.json', data: enc.encode(JSON.stringify(json, null, 2))});
   const safe = (d.address || 'inspection').replace(/[^A-Za-z0-9 .-]+/g, '').trim().replace(/\s+/g, ' ');

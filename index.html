@@ -171,6 +171,7 @@ footer #next{background:var(--em);border-color:var(--em);color:var(--on-em);flex
 .pkl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .pkl button{text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px;min-height:56px}.pkl b{display:block;font-size:14px}.pkl small{display:block;color:var(--mut);font-size:11.5px;margin-top:2px}
 @media (min-width:760px){.pick{align-items:center}.pk{border-radius:20px}}
+.pastej{display:block;width:100%;margin:-4px 0 14px;background:none;border:1px dashed var(--line);border-radius:14px;padding:10px;color:var(--ink);font-weight:700;font-size:15px}
 .bk{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 14px}
 .bk.due{border-color:#e98aa3;background:var(--pink)}
 .bk b{display:block;font-size:15px}.bk small{display:block;color:var(--mut);font-size:12.5px;line-height:1.35;margin-top:2px}
@@ -178,7 +179,7 @@ footer #next{background:var(--em);border-color:var(--em);color:var(--on-em);flex
 .bkb button,.bkb label{border:0;border-radius:12px;background:var(--em);color:var(--on-em);font-weight:700;padding:9px 14px;font-size:14px;text-align:center;position:relative;cursor:pointer}
 .bkb label{background:none;color:var(--ink);border:1px solid var(--line)}
 .bkb input{position:absolute;width:1px;height:1px;opacity:0}
-@media (max-width:599px){.tab .tl{display:none}.tab .ts{display:inline}.tab{font-size:12.5px;letter-spacing:-.15px;padding:8px 1px}}
+@media (max-width:599px){.tabs{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.tab .tl{display:none}.tab .ts{display:inline}.tab{font-size:12px;letter-spacing:-.2px;padding:7px 0}}
 #foot{display:none!important}
 body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 .toast{bottom:calc(20px + env(safe-area-inset-bottom))!important}
@@ -199,6 +200,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 .shot label.lib{margin-top:0;background:none;color:var(--ink);border:1px solid var(--line);padding:7px;font-weight:600;font-size:13px}
 .thumbs img{width:auto;max-width:84px}
 .thumbs .rot{top:auto;bottom:-6px;right:auto;left:-6px}
+.thumbs .qb{position:absolute;left:2px;top:2px;background:#b0103a;color:#fff;font-style:normal;font-size:10px;font-weight:800;border-radius:6px;padding:1px 5px}
 /* in-app camera: turns with the phone; buttons go along the bottom in portrait and down the side in landscape */
 #cam{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column;color:#fff}
 #cam[hidden]{display:none}
@@ -398,11 +400,38 @@ const OCC = [
   {k:'utilities', t:'chips', label:'Utilities on', opts:YN, when:d => d.occupancy === 'Vacant', req:1},
   {k:'present', t:'text', label:'Who was present', ph:'Owner, agent, tenant…'},
   {k:'units', t:'step', label:'Number of units', min:2, max:4, when:multiU}];
+/* FHA / VA: what the appraiser must observe (HUD Handbook 4000.1 minimum property requirements) */
+const FHAQ = [
+  ['fAttic', 'Attic: entered head and shoulders and observed'],
+  ['fCrawl', 'Crawl space: entered head and shoulders and observed', d => (d.fnd || []).includes('Crawl Space') || (d.fndT || []).includes('Crawl Space')],
+  ['fPaint', 'No chipped or peeling paint (inside and out; required repair if built before 1978)'],
+  ['fRoof', 'Roof keeps moisture out and has at least 2 years of life left'],
+  ['fRails', 'Handrails on stairs'],
+  ['fWHv', 'Water heater has a pressure/temperature relief valve and discharge line'],
+  ['fHeat', 'Permanent heating system works'],
+  ['fUtil', 'Utilities on; electrical, plumbing and heating work'],
+  ['fElec', 'No exposed or hazardous wiring'],
+  ['fWin', 'No broken or cracked windows'],
+  ['fTrip', 'No trip hazards or other health and safety hazards'],
+  ['fMoist', 'No dampness, standing water or mold in the basement or crawl space'],
+  ['fWDI', 'No evidence of termites or other wood-destroying insects'],
+  ['fEgress', 'Each bedroom has a window or door for exit'],
+  ['fPool', 'Pool works and is maintained', d => (d.pool && d.pool !== 'None') || ((d.amWat && d.amWat.m) || []).includes('Inground Pool')],
+  ['fWell', 'Well and septic meet the distance requirements', d => /Well|Septic/.test([d.water, d.sewer, d.waterSrc, d.sewerSys].join(' '))],
+  ['fAccess', 'All-weather access to the property']];
+const isGov = d => d.loan === 'FHA' || d.loan === 'VA';
+const FHAR = {fAttic: 'Attic not observed', fCrawl: 'Crawl space not observed', fPaint: 'Chipped or peeling paint', fRoof: 'Roof', fRails: 'Missing handrails', fWHv: 'Water heater relief valve / discharge line', fHeat: 'Heating system', fUtil: 'Utilities or systems not working', fElec: 'Exposed or hazardous wiring', fWin: 'Broken or cracked windows', fTrip: 'Trip or safety hazard', fMoist: 'Dampness, standing water or mold', fWDI: 'Wood-destroying insects', fEgress: 'Bedroom exit (egress)', fPool: 'Pool not working or maintained', fWell: 'Well / septic distance', fAccess: 'No all-weather access'};
+const fhaRepairs = d => !isGov(d) ? [] : FHAQ.filter(([k, , w]) => (!w || w(d)) && d[k] === 'Repair').map(([k]) => FHAR[k] + (d[k + 'Tx'] ? ': ' + d[k + 'Tx'] : ''));
+const FHA_FIELDS = [
+  {t:'head', label:d => (d.loan === 'VA' ? 'VA' : 'FHA') + ' minimum property requirements', when:isGov},
+  {t:'info', when:isGov, html:d => `Mark each one as you walk. Anything marked Repair goes in the repair list and needs a photo.${FHAQ.some(([k, , w]) => (!w || w(d)) && !d[k]) ? ' <button class="tb" data-fhaok>Mark the rest OK</button>' : ''}`},
+  ...FHAQ.flatMap(([k, l, w]) => [{k, t:'chips', label:l, opts:['OK', 'Repair', 'N/A'], when:d => isGov(d) && (!w || w(d)), req:1}, {k:k + 'Tx', t:'text', label:'Describe the repair', ph:'What needs fixing, and where', when:d => isGov(d) && (!w || w(d)) && d[k] === 'Repair', req:1}])];
 const SAFETY = [
   {k:'smoke', t:'chips', label:'Smoke detectors', opts:YN, req:1},
   {k:'co', t:'chips', label:'CO detectors', opts:YN, req:1},
   {k:'wh', t:'chips', label:'Water heater', opts:['Strapped', 'Not strapped', 'Tankless', 'Not seen'], req:1},
-  {k:'whLoc', t:'chips', label:'Water heater location', opts:['Garage', 'Closet', 'Basement', 'Attic', 'Exterior']}];
+  {k:'whLoc', t:'chips', label:'Water heater location', opts:['Garage', 'Closet', 'Basement', 'Attic', 'Exterior']},
+  ...FHA_FIELDS];
 const NOTES = [{k:'notes', t:'area', label:'Notes', ph:'Tap the mic on your keyboard to dictate'}];
 
 /* legacy Site (1004 / 1025 / 2055 / 1007), and Project Site on 1073 / 2090 */
@@ -503,10 +532,6 @@ const EXT_LEG = [
   {k:'xWin', t:'mc', label:'Window Type', opts:WINL, cond:LC, req:1},
   {k:'storm', t:'chips', label:'Storm Sash/Insulated', opts:['Insulated', 'Storm', 'None']},
   {k:'screens', t:'chips', label:'Screens', opts:['Yes', 'Partial', 'No']},
-  {t:'head', label:'Heating / Cooling'},
-  {k:'heatL', t:'chips', label:'Heating', opts:['FWA', 'HWBB', 'Radiant', 'Other', 'None'], req:1},
-  {k:'fuelL', t:'chips', label:'Fuel', opts:['Gas', 'Electric', 'Oil', 'Propane', 'Solar', 'Other']},
-  {k:'coolL', t:'chips', label:'Cooling', opts:['Central Air Conditioning', 'Individual', 'Other', 'None'], req:1},
   {t:'head', label:'Attic'},
   {k:'atticL', t:'multi', label:'Attic', opts:['None', 'Drop Stair', 'Stairs', 'Floor', 'Scuttle', 'Finished', 'Heated'], req:d => !extOnly(d)}];
 /* legacy 1073 / 2090 unit general description (the building's exterior is on the Project tab) */
@@ -514,10 +539,6 @@ const EXT_CONDO_LEG = [
   {t:'head', label:'Unit General Description'},
   {k:'floorNo', t:'step', label:'Floor #', min:1},
   {k:'levels', t:'step', label:'# of Levels', min:1},
-  {k:'heatL', t:'chips', label:'Heating Type', opts:['FWA', 'HWBB', 'Radiant', 'Wall', 'Other', 'None'], req:1},
-  {k:'fuelL', t:'chips', label:'Fuel', opts:['Gas', 'Electric', 'Oil', 'Propane', 'Other']},
-  {k:'coolL', t:'chips', label:'Cooling', opts:['Central AC', 'Individual', 'Other', 'None'], req:1},
-  {k:'meter', t:'chips', label:'Are the heating and cooling for the individual unit separately metered?', opts:YN},
   {k:'xWin', t:'mc', label:'Windows', opts:WINL, cond:LC}];
 /* UAD 3.6 Site (4.0xx) */
 const SITE36 = [
@@ -590,12 +611,6 @@ const EXT36 = [
   {k:'atticEx', t:'chips', label:'Attic Exists', opts:YN, req:1},
   {k:'atticAcc', t:'chips', label:'Attic Accessible for Observation', opts:['Yes', 'No (Inaccessible)'], when:yes('atticEx')},
   {k:'atticObs', t:'chips', label:'Visual Observation Completed', opts:YN, when:d => d.atticEx === 'Yes' && d.atticAcc === 'Yes'},
-  {t:'head', label:'Mechanical Systems'},
-  {k:'heat36', t:'multi', label:'Heating System Type', opts:HEAT36, req:1},
-  {k:'fuel36', t:'multi', label:'Heating System Fuel', opts:FUEL36, req:d => !(d.heat36 || []).includes('None')},
-  {k:'heatBG', t:'chips', label:'Core Heating System Below Grade', opts:YN, when:hasBsmt},
-  {k:'cool36', t:'chips', label:'Cooling System Type', opts:COOL36, req:1},
-  {k:'mech36', t:'multi', label:'Other Mechanical Systems', opts:MECH36},
   {t:'head', label:'Exterior Quality and Condition'},
   {k:'extQ', t:'chips', label:'Exterior Quality Rating', opts:QR, req:1},
   {k:'extC', t:'chips', label:'Exterior Condition Rating', opts:CR, req:1},
@@ -698,6 +713,30 @@ const AMEN_LEG = [
   {k:'spa', t:'chips', label:'Spa', opts:['None', 'In-ground', 'Portable'], when:d => !isCondo(d)},
   {k:'fence', t:'chips', label:'Fence', opts:['None', 'Wood', 'Chain Link', 'Vinyl', 'Masonry', 'Wrought Iron', 'Other'], when:d => !isCondo(d)},
   {k:'amenOther', t:'text', label:'Other', ph:'Gazebo, outdoor kitchen…'},
+  {t:'head', label:'Appliances', when:d => !extOnly(d) && !multiU(d)},
+  {k:'appl', t:'multi', label:'Appliances', opts:APPL, when:d => !extOnly(d) && !multiU(d)},
+  {t:'head', label:'Additional Features'},
+  {k:'solar', t:'chips', label:'Solar', opts:['None', 'Owned, paid off', 'Owned, financed', 'Leased', 'PPA']},
+  {k:'addl', t:'area', label:'Additional features (special energy efficient items, etc.)', ph:'Dual pane windows, owned solar…'}];
+/* heating and cooling: their own tab */
+const HVAC_LEG = [
+  {t:'head', label:'Heating / Cooling'},
+  {k:'heatL', when:d => !isCondo(d), t:'chips', label:'Heating', opts:['FWA', 'HWBB', 'Radiant', 'Other', 'None'], req:1},
+  {k:'fuelL', when:d => !isCondo(d), t:'chips', label:'Fuel', opts:['Gas', 'Electric', 'Oil', 'Propane', 'Solar', 'Other']},
+  {k:'coolL', when:d => !isCondo(d), t:'chips', label:'Cooling', opts:['Central Air Conditioning', 'Individual', 'Other', 'None'], req:1},
+  {k:'heatL', t:'chips', when:isCondo, label:'Heating Type', opts:['FWA', 'HWBB', 'Radiant', 'Wall', 'Other', 'None'], req:1},
+  {k:'fuelL', t:'chips', when:isCondo, label:'Fuel', opts:['Gas', 'Electric', 'Oil', 'Propane', 'Other']},
+  {k:'coolL', t:'chips', when:isCondo, label:'Cooling', opts:['Central AC', 'Individual', 'Other', 'None'], req:1},
+  {k:'meter', t:'chips', when:isCondo, label:'Are the heating and cooling for the individual unit separately metered?', opts:YN}];
+const HVAC36 = [
+  {t:'head', label:'Mechanical Systems'},
+  {k:'heat36', t:'multi', label:'Heating System Type', opts:HEAT36, req:1},
+  {k:'fuel36', t:'multi', label:'Heating System Fuel', opts:FUEL36, req:d => !(d.heat36 || []).includes('None')},
+  {k:'heatBG', t:'chips', label:'Core Heating System Below Grade', opts:YN, when:hasBsmt},
+  {k:'cool36', t:'chips', label:'Cooling System Type', opts:COOL36, req:1},
+  {k:'mech36', t:'multi', label:'Other Mechanical Systems', opts:MECH36}];
+/* legacy car storage: its own tab, not amenities */
+const CAR_LEG = [
   {t:'head', label:'Car Storage'},
   {k:'garage', t:'chips', label:'Garage', opts:['Attached', 'Built-in', 'Detached', 'None'], req:1, when:d => !isCondo(d)},
   {k:'garageCars', t:'step', label:'Garage # of Cars', when:d => !isCondo(d) && d.garage && d.garage !== 'None'},
@@ -707,23 +746,9 @@ const AMEN_LEG = [
   {k:'parkType', t:'chips', label:'Car Storage', opts:['None', 'Garage', 'Covered', 'Open'], req:1, when:isCondo},
   {k:'parkCars', t:'step', label:'# of Cars', when:d => isCondo(d) && d.parkType && d.parkType !== 'None'},
   {k:'parkOwn', t:'chips', label:'Assigned / Owned', opts:['Assigned', 'Owned'], when:d => isCondo(d) && d.parkType && d.parkType !== 'None'},
-  {k:'parkNo', t:'text', label:'Parking Space #', ph:'42', when:d => isCondo(d) && d.parkType && d.parkType !== 'None'},
-  {t:'head', label:'Appliances', when:d => !extOnly(d) && !multiU(d)},
-  {k:'appl', t:'multi', label:'Appliances', opts:APPL, when:d => !extOnly(d) && !multiU(d)},
-  {t:'head', label:'Additional Features'},
-  {k:'solar', t:'chips', label:'Solar', opts:['None', 'Owned', 'Leased', 'PPA']},
-  {k:'addl', t:'area', label:'Additional features (special energy efficient items, etc.)', ph:'Dual pane windows, owned solar…'}];
+  {k:'parkNo', t:'text', label:'Parking Space #', ph:'42', when:d => isCondo(d) && d.parkType && d.parkType !== 'None'}];
 /* UAD 3.6 Vehicle Storage (13.0xx) and Subject Property Amenities (14.0xx) */
 const AMEN36 = [
-  {t:'head', label:'Vehicle Storage'},
-  {k:'veh', t:'each', label:'Vehicle Storage Type', opts:VEH36, req:1, sub:[
-    {k:'n', t:'step', label:'Number of Parking Spaces'},
-    {k:'a', label:'Attachment Type', opts:['Attached', 'Built-in', 'Detached'], only:['Garage', 'Carport'], req:1},
-    {k:'sf', t:'text', label:'Area (sq ft)', only:['Garage', 'Carport']},
-    {k:'s', label:'Driveway Surface Material', opts:SURF36, only:['Driveway', 'Shared Driveway'], req:1},
-    {k:'as', label:'Parking Space Assignment Type', opts:['Assigned', 'Owned', 'Unassigned'], only:['Parking Garage', 'Common Carport', 'Open Lot']}]},
-  {k:'vehDef', t:'chips', label:'Vehicle Storage Defects Exist', opts:YN},
-  {k:'vehDefTx', t:'area', label:'Description', when:yes('vehDef'), req:1},
   {t:'head', label:'Subject Property Amenities'},
   {k:'amLiv', t:'each', label:'Outdoor Living', opts:['Porch', 'Patio', 'Deck', 'Balcony', 'Gazebo', 'Portico'], sub:[{k:'m', label:'Material', opts:AMAT}, {k:'sf', t:'text', label:'Area (sq ft)'}]},
   {k:'amOut', t:'each', label:'Outdoor Accessories', opts:['Fence', 'Irrigation System', 'Outdoor Fireplace', 'Outdoor Kitchen', 'Sports Court'], sub:[{k:'m', label:'Material', opts:AMAT}]},
@@ -734,8 +759,19 @@ const AMEN36 = [
   {k:'amDefTx', t:'area', label:'Description', when:yes('amDef'), req:1},
   {t:'head', label:'Accessory Dwelling Unit, Energy and Green Features'},
   {k:'adu', t:'chips', label:'Accessory dwelling unit (ADU)', opts:YN},
-  {k:'solar', t:'chips', label:'Solar', opts:['None', 'Owned', 'Leased', 'PPA']},
+  {k:'solar', t:'chips', label:'Solar', opts:['None', 'Owned, paid off', 'Owned, financed', 'Leased', 'PPA']},
   {k:'green', t:'text', label:'Other energy efficient / green features', ph:'Battery storage, heat pump water heater…'}];
+/* UAD 3.6 Vehicle Storage: its own tab */
+const VEHSEC36 = [
+  {t:'head', label:'Vehicle Storage'},
+  {k:'veh', t:'each', label:'Vehicle Storage Type', opts:VEH36, req:1, sub:[
+    {k:'n', t:'step', label:'Number of Parking Spaces'},
+    {k:'a', label:'Attachment Type', opts:['Attached', 'Built-in', 'Detached'], only:['Garage', 'Carport'], req:1},
+    {k:'sf', t:'text', label:'Area (sq ft)', only:['Garage', 'Carport']},
+    {k:'s', label:'Driveway Surface Material', opts:SURF36, only:['Driveway', 'Shared Driveway'], req:1},
+    {k:'as', label:'Parking Space Assignment Type', opts:['Assigned', 'Owned', 'Unassigned'], only:['Parking Garage', 'Common Carport', 'Open Lot']}]},
+  {k:'vehDef', t:'chips', label:'Vehicle Storage Defects Exist', opts:YN},
+  {k:'vehDefTx', t:'area', label:'Description', when:yes('vehDef'), req:1}];
 /* overall condition */
 const COND_LEG = [
   {k:'condition', t:'chips', label:'Condition rating', opts:CR, req:1},
@@ -758,7 +794,8 @@ function secs(d) {
   L.push({id:'ext', name:condo && !u36 ? 'Unit' : 'Exterior', fields:u36 ? EXT36 : condo ? EXT_CONDO_LEG : EXT_LEG});
   L.push({id:'int', name:'Interior', fields:eo ? INT_EO : u36 ? INT36 : INT_LEG});
   if (u36 && !eo) L.push({id:'kb', name:'Kitchen/Bath', fields:KB36});
-  L.push({id:'amen', name:'Amenities', fields:u36 ? AMEN36 : AMEN_LEG}, {id:'gla', name:'Sketch', custom:'gla'});
+  L.push({id:'hvac', name:'Heat/Cool', fields:u36 ? HVAC36 : HVAC_LEG});
+  L.push({id:'amen', name:'Amenities', fields:u36 ? AMEN36 : AMEN_LEG}, {id:'car', name:condo ? 'Parking' : 'Garage', fields:u36 ? VEHSEC36 : CAR_LEG}, {id:'gla', name:'Sketch', custom:'gla'});
   if (!eo) L.push({id:'safety', name:'Safety', fields:SAFETY});
   L.push({id:'cond', name:'Condition', fields:u36 ? COND36 : COND_LEG}, {id:'photos', name:'Photos', custom:'photos'}, {id:'notes', name:'Notes', fields:NOTES}, {id:'finish', name:'Finish', custom:'finish'});
   return L;
@@ -855,8 +892,11 @@ function SHOTS(c) {
   }
   if (!eo) {
     if (u36 ? d.atticEx === 'Yes' : (d.atticL || []).some(x => x !== 'None')) add('Attic', 'ATTIC', 'Attic', PSEC.int);
-    if ((u36 ? am('amWh').includes('Indoor Fireplace') : d.fireplaces > 0) || items.has('Fireplace')) add('Fireplace', 'FIREPLACE', 'Fireplace', PSEC.int, items.has('Fireplace'));
-    if ((u36 ? am('amWh').includes('Wood Stove') : d.woodstoves > 0)) add('Woodstove', 'WOODSTOVE', 'Wood Stove', PSEC.amen);
+    if ((u36 ? am('amWh').includes('Indoor Fireplace') : d.fireplaces > 0) || items.has('Fireplace')) add('Fireplace', 'FIREPLACE', 'Fireplace', u36 ? PSEC.amen : PSEC.int, items.has('Fireplace') || u36);
+    if ((u36 ? am('amWh').includes('Wood Stove') : d.woodstoves > 0)) add('Woodstove', 'WOODSTOVE', 'Wood Stove', PSEC.amen, u36);
+    /* recent updates: the agencies want examples of updates when there are any */
+    const upd = u36 ? ['kbK', 'kbF', 'kbH'].some(g => (d[g] || []).some(x => x && x.us && x.us !== 'Not Updated')) || ['Fully Updated', 'Significantly Updated', 'Moderately Updated'].includes(d.flrUpd) : ['Updated', 'Remodeled'].includes(d.kit26) || ['Updated', 'Remodeled'].includes(d.bath26);
+    if (upd) add('Updates', 'Recent Updates', 'Recent Updates', PSEC.int, 1);
     add('Smoke detector', 'SMOKE DETECTOR', 'Smoke Detector', PSEC.sup, 1);
     add('CO detector', 'CO DETECTOR', 'Carbon Monoxide Detector', PSEC.sup, 1);
     add('Water heater', 'WATER HEATER', 'Water Heater', PSEC.dis, 1);
@@ -868,12 +908,19 @@ function SHOTS(c) {
   if (pool) add('Pool', 'POOL', 'Pool', PSEC.amen, 1);
   if (spa) add('Spa', 'SPA', 'Spa', PSEC.amen, 1);
   const od = u36 ? am('amLiv') : d.outdoor || [];
-  for (const o of ['Porch', 'Patio', 'Deck', 'Balcony', 'Gazebo', 'Portico']) if (od.includes(o) || cnt(o) || kinds.has(o)) add(o, o, o, PSEC.amen, kinds.has(o));
-  if (u36) for (const o of [...am('amOut'), ...am('amWat'), ...am('amWh')]) if (!['Fence', 'Irrigation System', 'Inground Pool', 'Inground Spa', 'Indoor Fireplace', 'Wood Stove', 'Multiple Zone HVAC', 'Smart Home System', 'Whole House Ventilation'].includes(o)) add(o, o, o, PSEC.amen);
+  for (const o of ['Porch', 'Patio', 'Deck', 'Balcony', 'Gazebo', 'Portico']) if (od.includes(o) || cnt(o) || kinds.has(o)) add(o, o, o, PSEC.amen, kinds.has(o) || (u36 && od.includes(o)));
+  /* UAD 3.6: a photo of each amenity */
+  if (u36) for (const o of [...am('amOut'), ...am('amWat'), ...am('amWh')]) if (!['Inground Pool', 'Inground Spa', 'Indoor Fireplace', 'Wood Stove'].includes(o)) add(o, o, o, PSEC.amen, 1);
   if (items.has('Fire pit')) add('Fire pit', 'FIRE PIT', 'Fire Pit', PSEC.amen);
   const veh = am('veh'), gar = u36 ? veh.includes('Garage') || veh.includes('Parking Garage') : condo ? d.parkType === 'Garage' : d.garage && d.garage !== 'None';
   if (gar || cnt('Garage') || kinds.has('Garage') || bts.has('Detached garage')) add('Garage', 'GARAGE', 'Garage', PSEC.veh, !condo || kinds.has('Garage'));
   if ((u36 ? veh.includes('Carport') || veh.includes('Common Carport') : condo ? d.parkType === 'Covered' : d.carport > 0) || kinds.has('Carport')) add('Carport', 'CARPORT', 'Carport', PSEC.veh, !condo || kinds.has('Carport'));
+  /* UAD 3.6: a photo of each vehicle storage */
+  if (u36) for (const v of veh) if (!['None', 'Garage', 'Carport'].includes(v)) add(v === 'Other (Describe)' ? 'Other parking' : v, v === 'Other (Describe)' ? 'Parking' : v, v === 'Other (Describe)' ? 'Vehicle Storage' : v, PSEC.veh, 1);
+  /* finished area not connected to the main living area */
+  if (sh.some(x => x.kind === 'Living' && x.conn === false)) add('Noncontinuous area', 'Noncontinuous Area', 'Noncontinuous Finished Area', PSEC.ext, 1);
+  /* manufactured homes: HUD data plate and certification label */
+  if (d.ptype === 'Manufactured' || d.cm36 === 'Manufactured') { add('HUD data plate', 'HUD Data Plate', 'HUD Data Plate', 'Manufactured Home', 1); add('HUD label', 'HUD Certification Label', 'HUD Certification Label', 'Manufactured Home', 1); }
   if (bts.has('Outbuilding')) { add('Outbuilding exterior', 'OUTBUILDING', 'Outbuilding Exterior', 'Outbuilding', 1); if (!eo) add('Outbuilding interior', 'OUTBUILDING INTERIOR', 'Outbuilding Interior', 'Outbuilding', 1); }
   if (items.has('Shed')) add('Shed', 'SHED', 'Shed', 'Outbuilding', 1);
   if ((u36 ? d.adu === 'Yes' : d.units1 === 'One with Accessory Unit' || d.aduYN === 'Yes') || cnt('ADU') || kinds.has('ADU') || bts.has('Detached ADU')) { add('ADU exterior', 'ADU EXTERIOR', 'ADU Exterior', 'Outbuilding: Standalone ADU (or Dwelling Exterior if attached)', 1); if (!eo) { add('ADU living', 'ADU LIVING ROOM', 'ADU Living Area', PSEC.int + ': ADU', 1); add('ADU kitchen', 'ADU KITCHEN', 'ADU Kitchen', PSEC.int + ': ADU', 1); add('ADU bath', 'ADU BATH', 'ADU Bathroom', PSEC.int + ': ADU', 1); } }
@@ -882,7 +929,9 @@ function SHOTS(c) {
   const v36 = getP(d, 'view36.e') || {}, view = u36 ? am('view36').some(v => v36[v] && v36[v].i && v36[v].i !== 'Neutral') : d.viewR && !/^N/.test(d.viewR);
   if (view) add('View', 'VIEW', 'View', 'Site: View', 1);
   for (const k of d.phAmen || []) { const a = AMEN_PH.find(x => x[0] === k); if (a) add(a[0], a[1], a[1], a[2]); }
-  add('Damage', 'DEFICIENCY', 'Observed Deficiency', 'Same section as the item (Exterior, Interior, Site)');
+  const defect = ['siteDef', 'extDef', 'intDef', 'vehDef', 'amDef', 'defic'].some(k => d[k] === 'Yes') || fhaRepairs(d).length > 0;
+  add('Damage', 'DEFICIENCY', 'Observed Deficiency', 'Same section as the item (Exterior, Interior, Site)', defect);
+  if (defect) out[out.length - 1].h = 'One of each defect or repair item';
   add('Other', 'OTHER', 'Other', PSEC.sup);
   return out;
 }
@@ -1558,10 +1607,11 @@ async function showList() {
   list = (await all('insp')).sort((a, b) => b.updated - a.updated);
   $('#home').hidden = true; $('#tabs').hidden = true; $('#foot').hidden = true;
   $('#hsub').textContent = ''; $('#brand').hidden = false;
-  $('#view').innerHTML = `<button class="big" id="new">+ New inspection</button>` + (list.length || lastBk() ? backupBar(list) : `<div class="bk"><div><b>Moving from another phone?</b><small>Restore a backup file to bring your inspections over.</small></div><div class="bkb"><label>Restore<input type="file" accept=".zip,application/zip" id="bkFile"></label></div></div>`) +
+  $('#view').innerHTML = `<button class="big" id="new">+ New inspection</button><button class="pastej" id="pasteJob">Paste a job from Claude</button>` + (list.length || lastBk() ? backupBar(list) : `<div class="bk"><div><b>Moving from another phone?</b><small>Restore a backup file to bring your inspections over.</small></div><div class="bkb"><label>Restore<input type="file" accept=".zip,.json,application/zip,application/json" id="bkFile"></label></div></div>`) +
     (list.length ? list.map(c => `<div class="lirow"><button class="li" data-id="${esc(c.id)}"><div><b>${esc(c.d.address || 'No address yet')}</b><small>${esc([c.d.city, c.d.inspDate, c.d.form].filter(Boolean).join(' · '))}</small></div><span class="pill ${c.status === 'Complete' ? 'done' : ''}">${esc(c.status)}</span></button><button class="lidel" data-del="${esc(c.id)}" aria-label="Delete ${esc(c.d.address || 'inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join('')
       : `<div class="empty">No inspections yet. Everything you enter stays on this phone, even with no signal, until you send it.</div>`);
   const bn = $('#bkNow'); if (bn) bn.onclick = backupAll;
+  $('#pasteJob').onclick = async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) {} if (!/AppraisALL/.test(t || '')) t = prompt('Paste the job text Claude gave you') || ''; if (t.trim()) importJob(t); };
   const bs = $('#bkSave'); if (bs) bs.onclick = bkSave;
   const bf = $('#bkFile'); if (bf) bf.onchange = () => { if (bf.files[0]) restoreFrom(bf.files[0]); };
   $('#new').onclick = async () => { cur = blank(); await tx('insp', 'readwrite', s => s.put(cur)); openInsp(cur.id); };
@@ -1580,7 +1630,7 @@ async function openInsp(id) {
   sec = 0; skView = null; skSel = null; skMove = false; skBuf = ''; glaMode = null; skLab = null; skTool = 'select'; skPDir = null; skCurPt = null; skMoveOn = false; skFloor = '1st'; skBld = 'b1'; skUndo = []; skRedo = []; skSheet = false; $('#home').hidden = false; $('#brand').hidden = true; $('#foot').hidden = false; $('#tabs').hidden = false;
   render();
 }
-const TSHORT = {'Kitchen/Bath': 'Kit/Bath', Occupancy: 'Occupant'};
+const TSHORT = {'Kitchen/Bath': 'Kit/Bath', Occupancy: 'Occupant', 'Heat/Cool': 'HVAC', Amenities: 'Amenity', Condition: 'Cond.'};
 function renderTabs() {
   const miss = new Set(missing(cur).map(m => m.sec));
   const L = secs(cur.d); $('#tabs').style.setProperty('--tc', Math.ceil(L.length / 2));
@@ -1637,15 +1687,15 @@ function glaView() { return sketchView(); }
 function photoView(miss) {
   const az = isAz(), list = SHOTS(cur), keys = new Set(list.map(x => x.k));
   for (const p of pics) if (!keys.has(p.label)) { keys.add(p.label); list.push({k: p.label, t: p.label, a: p.label, s: p.sec || PSEC.sup}); }
-  const grp = k => /^(Front|Rear|Left side|Right side|Street|Street 2)$/.test(k) ? 0 : /^(Smoke detector|CO detector|Water heater)$/.test(k) ? 2 : /^ADU/.test(k) ? 4 : /^(Damage|Other)$/.test(k) ? 5 : /^(Living room|Family room|Dining room|Kitchen|Nook|Bedroom |Bath |Half bath |Laundry|Office|Den|Bonus|Foyer|Utility|Storage|Room: |Area: |Basement|Attic|Fireplace)/.test(k) ? 1 : 3;
-  const GN = ['Exterior and street', 'Interior (rooms and areas on the sketch)', 'Smoke, CO and water heater', 'Amenities, outdoor and garage', 'ADU', 'Deficiencies and other'];
+  const grp = k => /^(Front|Rear|Left side|Right side|Street|Street 2)$/.test(k) ? 0 : /^(Smoke detector|CO detector|Water heater)$/.test(k) ? 2 : /^ADU/.test(k) ? 4 : /^(Damage|Other)$/.test(k) ? 5 : /^(Garage|Carport|Driveway|Parking Garage|Common Carport|Open Lot|Shared Driveway|Other parking)$/.test(k) ? 6 : /^(Living room|Family room|Dining room|Kitchen|Nook|Bedroom |Bath |Half bath |Laundry|Office|Den|Bonus|Foyer|Utility|Storage|Room: |Area: |Basement|Attic|Fireplace)/.test(k) ? 1 : 3;
+  const GN = ['Exterior and street', 'Interior (rooms and areas on the sketch)', 'Smoke, CO and water heater', 'Amenities and outdoor', 'ADU', 'Deficiencies and other', 'Garage and parking'], ORDER = [0, 1, 2, 3, 6, 4, 5];
   const box = sl => {
     const mine = pics.filter(p => p.label === sl.k), m = miss.has('ph:' + sl.k);
-    return `<div class="shot ${mine.length ? 'has' : ''} ${m ? 'miss' : ''}"><b>${esc(capOf(sl, az))}</b><small>${esc((sl.h ? sl.h + '. ' : '') + (az ? sl.s : sl.req ? 'Required' : 'Optional'))}</small><div class="thumbs">${mine.map(p => `<span><img alt="Tap to move" data-movp="${esc(p.id)}" src="${thumb(p)}"><button data-delp="${esc(p.id)}" aria-label="Delete photo">✕</button><button class="rot" data-rotp="${esc(p.id)}" aria-label="Turn photo">↻</button></span>`).join('')}</div>
+    return `<div class="shot ${mine.length ? 'has' : ''} ${m ? 'miss' : ''}"><b>${esc(capOf(sl, az))}</b><small>${esc((sl.h ? sl.h + '. ' : '') + (az ? sl.s : sl.req ? 'Required' : 'Optional'))}</small><div class="thumbs">${mine.map(p => `<span><img alt="Tap to move" data-movp="${esc(p.id)}" src="${thumb(p)}"><button data-delp="${esc(p.id)}" aria-label="Delete photo">✕</button><button class="rot" data-rotp="${esc(p.id)}" aria-label="Turn photo">↻</button>${p.q ? `<em class="qb">${esc(p.q)}</em>` : ''}</span>`).join('')}</div>
       ${CAM ? `<button class="take" data-cam="${esc(sl.k)}">${mine.length ? '+ Another' : 'Take photo'}</button><label class="lib">Library<input type="file" accept="image/*" multiple data-shot="${esc(sl.k)}"></label>` : `<label>${mine.length ? '+ Another' : 'Take photo'}<input type="file" accept="image/*" capture="environment" data-shot="${esc(sl.k)}"></label>`}</div>`;
   };
   return `<div class="padd"><button class="big" id="phAdd">＋ Add a photo</button><label class="big ghost">＋ From library<input type="file" accept="image/*" multiple id="phLib"></label></div><p class="note">Pick any box, or make up your own label and section. Tap a photo to move it to another box.</p><p class="note">Labels match ${az ? 'apprAIz (UAD 3.6 photo types, with the section each goes in)' : 'Titan'}. To switch, change "Finish in" on the Job tab. Rooms you label on the sketch get their own box. Required shots show pink until taken.</p>` +
-    GN.map((g, gi) => { const L = list.filter(sl => grp(sl.k) === gi); if (gi === 3) { const mine = new Set(cur.d.phAmen || []), avail = AMEN_PH.filter(a => mine.has(a[0]) || !keys.has(a[0])); return `<h3 class="phh">${g}</h3><div class="sub">Add an amenity photo</div><div class="chips dense amadd">${avail.map(a => `<button class="chip" data-phamen="${esc(a[0])}" aria-pressed="${mine.has(a[0])}">${esc(az ? a[1] : a[1])}</button>`).join('')}</div>${L.length ? `<div class="ph">${L.map(box).join('')}</div>` : ''}`; } return L.length ? `<h3 class="phh">${g}</h3><div class="ph">${L.map(box).join('')}</div>` : ''; }).join('');
+    ORDER.map(gi => { const g = GN[gi], L = list.filter(sl => grp(sl.k) === gi); if (gi === 3) { const mine = new Set(cur.d.phAmen || []), avail = AMEN_PH.filter(a => mine.has(a[0]) || !keys.has(a[0])); return `<h3 class="phh">${g}</h3><div class="sub">Add an amenity photo</div><div class="chips dense amadd">${avail.map(a => `<button class="chip" data-phamen="${esc(a[0])}" aria-pressed="${mine.has(a[0])}">${esc(az ? a[1] : a[1])}</button>`).join('')}</div>${L.length ? `<div class="ph">${L.map(box).join('')}</div>` : ''}`; } return L.length ? `<h3 class="phh">${g}</h3><div class="ph">${L.map(box).join('')}</div>` : ''; }).join('');
 }
 function thumb(p) { if (!p._u) { p._u = URL.createObjectURL(p.blob); urls.push(p._u); } return p._u; }
 function finishView() {
@@ -1823,7 +1873,7 @@ function titanOps(c) {
   /* rooms and GLA from the inspection */
   T('RMSAGTOTROOMS', d.rooms, 'Rooms'); T('RMSAGTOTBEDROOMS', d.beds, 'Bedrooms'); if (d.fullBaths != null) T('RMSAGTOTBATHS', (d.fullBaths || 0) + '.' + (d.halfBaths || 0), 'Baths');
   const gla = glaTotals(c).above || (d.glaRep ? String(d.glaRep).replace(/[^\d.]/g, '') : ''); T('RMSAGSQFTGLA', gla, 'GLA');
-  const addl = [d.addl, d.solar && d.solar !== 'None' ? 'Solar panels (' + d.solar.toLowerCase() + ')' : ''].filter(Boolean).join('. '); T('CMTADDFEATURES_1', addl, 'Additional features', 'ifEmpty');
+  const addl = [d.addl, d.solar && d.solar !== 'None' ? 'Solar panels: ' + ({Owned: 'owned', 'Owned, paid off': 'owned, paid off', 'Owned, financed': 'owned, financed', Leased: 'leased', PPA: 'power purchase agreement (PPA)'}[d.solar] || d.solar.toLowerCase()) : ''].filter(Boolean).join('. '); T('CMTADDFEATURES_1', addl, 'Additional features', 'ifEmpty');
   /* condition */
   if (d.condition) CB('DP_OVRLCOND', 'Overall ' + d.condition, 'Condition rating');
   if (d.kit26 === 'Not Updated' && d.bath26 === 'Not Updated') X('COI_NOUPD', true, 'No updates in the prior 15 years');
@@ -1874,6 +1924,7 @@ function bind() {
   for (const b of document.querySelectorAll('[data-cam]')) b.onclick = () => camOpen(b.dataset.cam);
   for (const b of document.querySelectorAll('[data-rotp]')) b.onclick = () => rotPhoto(b.dataset.rotp);
   for (const b of document.querySelectorAll('[data-movp]')) b.onclick = () => movePhoto(b.dataset.movp);
+  const fo = $('[data-fhaok]'); if (fo) fo.onclick = () => { for (const [k, , w] of FHAQ) if ((!w || w(d)) && !d[k]) d[k] = 'OK'; save(); const y = scrollY; render(); scrollTo(0, y); };
   for (const b of document.querySelectorAll('[data-phamen]')) b.onclick = () => {
     const k = b.dataset.phamen, a = new Set(cur.d.phAmen || []);
     if (a.has(k)) { if (pics.some(p => p.label === k)) return toast('That box has photos. Move or delete them first'); a.delete(k); } else a.add(k);
@@ -1912,9 +1963,21 @@ async function addPhoto(file, label, sec) {
   try { blob = await upright(file) || file; } catch (e) { blob = file; }
   await storePhoto(blob, label, sec);
 }
+/* flags photos that came out too dark or blurry, the kind reviewers send back */
+async function photoQuality(blob) {
+  try {
+    const img = await loadImg(blob), w = 160, h = Math.max(2, Math.round(img.naturalHeight * w / img.naturalWidth)), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const g = cv.getContext('2d'); g.drawImage(img, 0, 0, w, h); const px = g.getImageData(0, 0, w, h).data, L = new Float32Array(w * h); let sum = 0;
+    for (let i = 0; i < w * h; i++) { const v = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]; L[i] = v; sum += v; }
+    let n = 0, m = 0, m2 = 0;
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, lap = 4 * L[i] - L[i - 1] - L[i + 1] - L[i - w] - L[i + w]; n++; const dl = lap - m; m += dl / n; m2 += dl * (lap - m); }
+    return sum / (w * h) < 40 ? 'Dark' : m2 / Math.max(1, n - 1) < 15 ? 'Blurry' : '';
+  } catch (e) { return ''; }
+}
 async function storePhoto(blob, label, sec) {
   const p = {id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), inspId: cur.id, label, blob, ts: Date.now()}; if (sec) p.sec = sec;
-  await tx('photos', 'readwrite', s => s.put(p)); pics.push(p); save(); const sl = SHOTS(cur).find(x => x.k === label); toast((sl ? capOf(sl, isAz()) : label) + ' saved');
+  const q = await photoQuality(blob); if (q) p.q = q;
+  await tx('photos', 'readwrite', s => s.put(p)); pics.push(p); save(); const sl = SHOTS(cur).find(x => x.k === label); toast((sl ? capOf(sl, isAz()) : label) + ' saved' + (q ? ' · looks ' + q.toLowerCase() + ', retake?' : ''));
   return p;
 }
 /* where a photo goes: any box on the list, or a label and section you make up */
@@ -1943,12 +2006,12 @@ async function movePhoto(id) {
   const p = pics.find(x => x.id === id); if (!p) return;
   const r = await pickDest('Move this photo to…'); if (!r || (r.k === p.label && !r.sec)) return;
   p.label = r.k; if (r.sec) p.sec = r.sec; else delete p.sec;
-  await tx('photos', 'readwrite', s => s.put({id: p.id, inspId: p.inspId, label: p.label, blob: p.blob, ts: p.ts, ...(p.sec ? {sec: p.sec} : {})}));
+  await tx('photos', 'readwrite', s => s.put({id: p.id, inspId: p.inspId, label: p.label, blob: p.blob, ts: p.ts, ...(p.sec ? {sec: p.sec} : {}), ...(p.q ? {q: p.q} : {})}));
   save(); render(); const sl = SHOTS(cur).find(x => x.k === p.label); toast('Moved to ' + (sl ? capOf(sl, isAz()) : p.label));
 }
 async function rotPhoto(id) {
   const p = pics.find(x => x.id === id); if (!p) return;
-  try { const b = await upright(p.blob, true); if (!b) return; p.blob = b; if (p._u) { URL.revokeObjectURL(p._u); delete p._u; } await tx('photos', 'readwrite', s => s.put({id: p.id, inspId: p.inspId, label: p.label, blob: p.blob, ts: p.ts, ...(p.sec ? {sec: p.sec} : {})})); save(); render(); } catch (e) { toast('Could not turn that photo'); }
+  try { const b = await upright(p.blob, true); if (!b) return; p.blob = b; if (p._u) { URL.revokeObjectURL(p._u); delete p._u; } await tx('photos', 'readwrite', s => s.put({id: p.id, inspId: p.inspId, label: p.label, blob: p.blob, ts: p.ts, ...(p.sec ? {sec: p.sec} : {}), ...(p.q ? {q: p.q} : {})})); save(); render(); } catch (e) { toast('Could not turn that photo'); }
 }
 
 /* ---------- in-app camera: its screen turns with the phone (folded, unfolded, portrait or landscape) and the photo is saved the way you framed it ---------- */
@@ -1975,7 +2038,8 @@ function camNextKey() {
 function camLabel() {
   const L = SHOTS(cur), sl = L.find(x => x.k === camKey) || {t: camKey, a: camKey}, n = pics.filter(p => p.label === camKey).length, nx = camNextKey();
   $('#camT').textContent = capOf(sl, isAz()) + ' ▾';
-  if (!$('#cam').classList.contains('err')) $('#camN').textContent = n ? n + ' taken' : 'Frame it and tap the white button';
+  const lastQ = (pics.filter(p => p.label === camKey).slice(-1)[0] || {}).q;
+  if (!$('#cam').classList.contains('err')) $('#camN').textContent = n ? n + ' taken' + (lastQ ? ' · last one looks ' + lastQ.toLowerCase() + ', retake?' : '') : 'Frame it and tap the white button';
   $('#camNext').textContent = nx ? 'Next: ' + capOf(L.find(x => x.k === nx), isAz()) : 'All done';
   $('#camNext').dataset.k = nx || '';
 }
@@ -2016,6 +2080,7 @@ function summary() {
   const d = cur.d, t = glaTotals(cur), L = [];
   L.push('AppraisALL inspection', 'Address: ' + (d.address || '') + (d.city ? ', ' + d.city : ''), 'Inspection date: ' + (d.inspDate || ''), 'Form: ' + (d.form || '') + ' · Finish in: ' + (d.software || '') + ' · ' + (d.purpose || '') + ' · ' + (d.loan || ''), '');
   for (const blk of formFields(d)) { L.push('', blk.section.toUpperCase()); for (const r of blk.rows) L.push(r.head ? '  -- ' + r.head : '  ' + r.label + ': ' + r.text); }
+  const fr = fhaRepairs(d); if (isGov(d)) { L.push('', (d.loan === 'VA' ? 'VA' : 'FHA') + ' REPAIRS REQUIRED'); L.push(...(fr.length ? fr.map(x => '  - ' + x) : ['  None observed; every minimum property requirement marked OK or N/A'])); }
   const rbl = roomsByLevel(cur); if (Object.keys(rbl).length) { L.push('', 'ROOMS BY LEVEL (from the sketch, URAR room names)'); for (const l of Object.keys(rbl).sort()) L.push('  ' + l + ': ' + Object.entries(rbl[l]).map(([r, n]) => r + (n > 1 ? ' x' + n : '')).join(', ')); }
   L.push('', 'GLA above grade: ' + t.above + ' sf; basement: ' + t.bsmt + ' sf');
   for (const a of cur.areas) L.push('  ' + (a.name || 'Area') + ' (' + a.level + '): ' + a.l + ' x ' + a.w + (a.shape === 'Triangle' ? ' triangle' : '') + (a.sub ? ' SUBTRACT' : '') + ' = ' + Math.round(areaSf(a)) + ' sf');
@@ -2048,7 +2113,7 @@ async function sendPkg() {
   let n = 1;
   const az = isAz(), SL = SHOTS(cur), idx = k => { const i = SL.findIndex(x => x.k === k); return i < 0 ? 999 : i; };
   for (const p of [...pics].sort((a, b) => idx(a.label) - idx(b.label) || a.ts - b.ts)) { const sl = SL.find(x => x.k === p.label) || {t: p.label, a: p.label, s: p.sec || PSEC.sup}, cap = capOf(sl, az), nm = 'photos/' + String(n++).padStart(2, '0') + '-' + cap.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.jpg'; files.push({name: nm, data: new Uint8Array(await p.blob.arrayBuffer())}); meta.push({file: nm, box: p.label, caption: cap, titanCaption: sl.t, appraizType: sl.a, appraizSection: sl.s, taken: new Date(p.ts).toISOString()}); }
-  const json = {app: 'AppraisALL', version: 1, id: cur.id, status: cur.status, created: cur.created, updated: cur.updated, form: {name: F(d), uad: is36(d) ? '3.6' : '2.6', exteriorOnly: extOnly(d), sections: formFields(d).map(b => ({section: b.section, fields: b.rows.filter(r => !r.head).map(r => ({label: r.label, path: r.path, value: r.value}))}))}, roomsByLevel: roomsByLevel(cur), titan: {fields: titanOps(cur), note: 'For the AppraisALL Fill button in Titan (1004 / 2055 UAD field names)'}, answers: d, areas: cur.areas.map(a => ({...a, sf: Math.round(areaSf(a))})), gla: {aboveGrade: t.above, basement: t.bsmt, other: Object.fromEntries(Object.entries(t.other).map(([k, v]) => [k, Math.round(v)]))}, sketch: cur.sketch && cur.sketch.shapes.length ? {units: 'feet', standard: 'ANSI Z765-2021', buildings: cur.sketch.blds, doorsAndWindows: cur.sketch.doors, symbolsAndStairs: cur.sketch.items, measuredTo: skMeas() + ' walls', axes: 'x to the right, y down; walls walked in order from start', labels: cur.sketch.labels || [], ansiCheck: skAnsi().map(([c, tx]) => ({status: c, text: tx})), shapes: cur.sketch.shapes.map(sh => ({id: sh.id, building: bldOf(cur.sketch, sh.bld).name, name: skName(sh), kind: sh.kind, level: SKLV[sh.level], category: skCat(sh), ceiling: sh.ceil || 'ok', sqftOver7ft: sh.over7 || null, sqftUnder5ft: sh.under5 || null, connected: sh.conn !== false, closed: !!sh.closed, sf: Math.round(skArea(sh)), netSf: Math.round(skNet(sh)), cutOuts: skCutsOf(sh).map(x => x.id), calculations: skCalc(sh).map(q => q.txt), wallsMissBy: r2(skGap(sh)), start: sh.start, walls: sh.walls, points: skPts(sh).map(q => [r2(q[0]), r2(q[1])])}))} : null, photos: meta, missing: missing(cur).map(x => x.label)};
+  const json = {app: 'AppraisALL', version: 1, id: cur.id, status: cur.status, created: cur.created, updated: cur.updated, form: {name: F(d), uad: is36(d) ? '3.6' : '2.6', exteriorOnly: extOnly(d), sections: formFields(d).map(b => ({section: b.section, fields: b.rows.filter(r => !r.head).map(r => ({label: r.label, path: r.path, value: r.value}))}))}, roomsByLevel: roomsByLevel(cur), govRepairs: isGov(d) ? fhaRepairs(d) : null, titan: {fields: titanOps(cur), note: 'For the AppraisALL Fill button in Titan (1004 / 2055 UAD field names)'}, answers: d, areas: cur.areas.map(a => ({...a, sf: Math.round(areaSf(a))})), gla: {aboveGrade: t.above, basement: t.bsmt, other: Object.fromEntries(Object.entries(t.other).map(([k, v]) => [k, Math.round(v)]))}, sketch: cur.sketch && cur.sketch.shapes.length ? {units: 'feet', standard: 'ANSI Z765-2021', buildings: cur.sketch.blds, doorsAndWindows: cur.sketch.doors, symbolsAndStairs: cur.sketch.items, measuredTo: skMeas() + ' walls', axes: 'x to the right, y down; walls walked in order from start', labels: cur.sketch.labels || [], ansiCheck: skAnsi().map(([c, tx]) => ({status: c, text: tx})), shapes: cur.sketch.shapes.map(sh => ({id: sh.id, building: bldOf(cur.sketch, sh.bld).name, name: skName(sh), kind: sh.kind, level: SKLV[sh.level], category: skCat(sh), ceiling: sh.ceil || 'ok', sqftOver7ft: sh.over7 || null, sqftUnder5ft: sh.under5 || null, connected: sh.conn !== false, closed: !!sh.closed, sf: Math.round(skArea(sh)), netSf: Math.round(skNet(sh)), cutOuts: skCutsOf(sh).map(x => x.id), calculations: skCalc(sh).map(q => q.txt), wallsMissBy: r2(skGap(sh)), start: sh.start, walls: sh.walls, points: skPts(sh).map(q => [r2(q[0]), r2(q[1])])}))} : null, photos: meta, missing: missing(cur).map(x => x.label)};
   if (cur.sketch) for (const b of sk().blds) for (const lv of Object.keys(SKLV)) { const x = skExport(lv, b.id); if (!x) continue; files.push({name: 'sketch-' + x.name + '.svg', data: enc.encode(x.svg)}); const png = await svgPng(x.svg, x.W, x.H); if (png) files.push({name: 'sketch-' + x.name + '.png', data: png}); }
   files.unshift({name: 'summary.txt', data: enc.encode(summary())}, {name: 'inspection.json', data: enc.encode(JSON.stringify(json, null, 2))});
   const safe = (d.address || 'inspection').replace(/[^A-Za-z0-9 .-]+/g, '').trim().replace(/\s+/g, ' ');
@@ -2094,7 +2159,7 @@ const unzipBlob = async en => en.method === 8 ? await new Response(en.blob.strea
 async function backupAll() {
   const ins = await all('insp'), ph = await all('photos'); if (!ins.length) return toast('Nothing to back up yet');
   toast('Packing ' + ins.length + ' inspection' + (ins.length > 1 ? 's' : '') + ' and ' + ph.length + ' photos…');
-  const meta = ph.map(x => ({id: x.id, inspId: x.inspId, label: x.label, sec: x.sec, ts: x.ts, file: 'photos/' + x.id + '.jpg'}));
+  const meta = ph.map(x => ({id: x.id, inspId: x.inspId, label: x.label, sec: x.sec, q: x.q, ts: x.ts, file: 'photos/' + x.id + '.jpg'}));
   const entries = [{name: 'backup.json', data: new TextEncoder().encode(JSON.stringify({app: 'AppraisALL', kind: 'backup', version: 1, created: new Date().toISOString(), inspections: ins, photos: meta}))}, ...ph.map(x => ({name: 'photos/' + x.id + '.jpg', blob: x.blob}))];
   const d = new Date(), stamp = today() + ' ' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
   bkReady = new File([await zipBlobs(entries)], 'AppraisALL backup ' + stamp + '.zip', {type: 'application/zip'});
@@ -2107,7 +2172,17 @@ async function bkSave() {
   try { if (navigator.canShare && navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: file.name}); toast('Backed up ' + (file.size / 1048576).toFixed(1) + ' MB'); return done(); } } catch (e) { if (e && e.name === 'AbortError') return toast('Backup not saved'); }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); toast('Backup saved to your downloads'); done();
 }
+/* a job from Claude: the pre-input facts (address, form, loan, public record) so the inspection starts filled in and you only fix what's different */
+async function importJob(t) {
+  try {
+    const a = t.indexOf('{'), b = t.lastIndexOf('}'), j = JSON.parse(t.slice(a, b + 1));
+    if (j.app !== 'AppraisALL' || !j.answers || typeof j.answers !== 'object') throw 0;
+    const c = blank(); Object.assign(c.d, j.answers); if (j.answers.form) { formChanged(c.d); Object.assign(c.d, j.answers); }
+    await tx('insp', 'readwrite', st => st.put(c)); cur = c; list = await all('insp'); openInsp(c.id); toast('Job started: ' + (c.d.address || 'new inspection') + '. Check each tab and fix anything that\'s different');
+  } catch (e) { toast('That isn\'t an AppraisALL job. Ask Claude for the job text again'); }
+}
 async function restoreFrom(file) {
+  if (/\.json$/i.test(file.name)) return importJob(await file.text());
   try {
     const z = await unzip(file), j = z['backup.json'] ? JSON.parse(await unzipText(z['backup.json'])) : null;
     if (!j || j.app !== 'AppraisALL' || !Array.isArray(j.inspections)) return toast('That file isn\'t an AppraisALL backup');
@@ -2119,7 +2194,7 @@ async function restoreFrom(file) {
 }
 function backupBar(list) {
   const t = lastBk(), ch = list.filter(c => (c.updated || 0) > t).length, when = t ? new Date(t).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '';
-  return `<div class="bk ${ch ? 'due' : ''}"><div><b>${t ? 'Backed up ' + esc(when) : 'Not backed up yet'}</b><small>${ch ? ch + ' inspection' + (ch > 1 ? 's' : '') + ' changed since. ' : ''}Back up saves everything (answers, sketches, photos) as one file: pick Save to Files, then iCloud Drive or Google Drive.</small></div><div class="bkb">${bkReady ? `<button id="bkSave">Save backup file (${(bkReady.size / 1048576).toFixed(1)} MB)</button>` : '<button id="bkNow">Back up</button>'}<label>Restore<input type="file" accept=".zip,application/zip" id="bkFile"></label></div></div>`;
+  return `<div class="bk ${ch ? 'due' : ''}"><div><b>${t ? 'Backed up ' + esc(when) : 'Not backed up yet'}</b><small>${ch ? ch + ' inspection' + (ch > 1 ? 's' : '') + ' changed since. ' : ''}Back up saves everything (answers, sketches, photos) as one file: pick Save to Files, then iCloud Drive or Google Drive.</small></div><div class="bkb">${bkReady ? `<button id="bkSave">Save backup file (${(bkReady.size / 1048576).toFixed(1)} MB)</button>` : '<button id="bkNow">Back up</button>'}<label>Restore<input type="file" accept=".zip,.json,application/zip,application/json" id="bkFile"></label></div></div>`;
 }
 
 /* ---------- wiring ---------- */

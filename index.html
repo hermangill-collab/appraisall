@@ -1376,18 +1376,25 @@ function skUI() {
   for (const b of box.querySelectorAll('[data-skx=redo]')) b.disabled = !skRedo.length;
   const sh = $('#skSheetBox'); sh.innerHTML = skSheet ? skSheetHTML() : '';
 }
-/* an outline measured by walking around the house with AppraisALL Walk (corners in feet, x right, y down) */
+/* outlines measured with AppraisALL Walk: one or several areas (levels, garage, decks) in one frame; corners in feet, x right, y down */
 function skPasteWalk(t) {
   let j = null; try { j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch (e) {}
-  const pts = j && j.app === 'AppraisALL Walk' && Array.isArray(j.corners) ? j.corners.map(p => [+p[0], +p[1]]).filter(p => isFinite(p[0]) && isFinite(p[1])) : [];
-  if (pts.length < 3) return toast('No walk-around found. In AppraisALL Walk, tap Copy for AppraisALL, then try again');
-  const S = sk(); skSnap();
-  const kind = ['Living', 'Garage', 'Other'].includes(j.kind) ? j.kind : 'Living', sh = skNew(kind);
-  sh.start = {x: r2(pts[0][0]), y: r2(pts[0][1])}; delete sh.fresh;
-  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L >= 0.1) sh.walls.push(angWall(L, Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI)); }
-  sh.closed = true; sh.walk = {method: j.method || '', squared: !!j.squared, closeError: j.closeError ?? null};
-  skSheet = false; skTool = 'select'; skSel = null; skIt = -1; skView = null; S.act = S.shapes.indexOf(sh); save(); skDraw();
-  toast('Walk-around added: ' + sh.walls.length + ' walls, ' + Math.round(skNet(sh)).toLocaleString() + ' sq ft' + (j.closeError != null ? ', closed within ' + ft(j.closeError) + ' ft' : '') + '. Spot-check a wall or two');
+  const list = j && j.app === 'AppraisALL Walk' ? (Array.isArray(j.areas) && j.areas.length ? j.areas : [j]) : [];
+  const areas = list.map(a => ({...a, pts: Array.isArray(a.corners) ? a.corners.map(p => [+p[0], +p[1]]).filter(p => isFinite(p[0]) && isFinite(p[1])) : []})).filter(a => a.pts.length >= 3);
+  if (!areas.length) return toast('No walk-around found. In AppraisALL Walk, tap Copy for AppraisALL, then try again');
+  const S = sk(); skSnap(); const made = [];
+  for (const a of areas) {
+    const lv = SKLV[a.level] ? a.level : '1st', kind = KCOL[a.kind] ? a.kind : 'Living', keep = skFloor;
+    skFloor = lv; const sh = skNew(kind); skFloor = keep; sh.level = lv;
+    sh.start = {x: r2(a.pts[0][0]), y: r2(a.pts[0][1])}; delete sh.fresh;
+    for (let i = 0; i < a.pts.length; i++) { const p = a.pts[i], q = a.pts[(i + 1) % a.pts.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L >= 0.1) sh.walls.push(angWall(L, Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI)); }
+    sh.closed = true; sh.walk = {method: a.method || '', squared: !!a.squared, closeError: a.closeError ?? null, walked: a.walked || '', measuredTo: a.measuredTo || '', wallAddedIn: a.wallAddedIn || 0, typedWalls: a.typedWalls || 0};
+    made.push(sh);
+  }
+  if (areas.every(a => a.measuredTo === 'interior')) S.measure = 'Interior';
+  skFloor = made[0].level; skSheet = false; skTool = 'select'; skSel = null; skIt = -1; skView = null; S.act = S.shapes.indexOf(made[0]); save(); skDraw();
+  const typed = areas.reduce((n, a) => n + (a.typedWalls || 0), 0);
+  toast('Walk-around added: ' + made.map(sh => SKLV[sh.level] + ' ' + sh.kind.toLowerCase() + ' ' + Math.round(skNet(sh)).toLocaleString() + ' sf').join(', ') + (typed ? '. ' + typed + ' typed wall' + (typed > 1 ? 's' : '') + ' to check' : '') + '. Spot-check a wall or two');
 }
 function skNew(kind) {
   const S = sk(), here = S.shapes.filter(onFloor), p = here[here.length - 1] || S.shapes.find(s => (s.bld || 'b1') === skBld);

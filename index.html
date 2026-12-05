@@ -195,7 +195,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 .kp .ent{background:var(--em)!important;color:var(--on-em)}.kp .ent i{color:inherit}
 .kp.ex button{font-size:16px}
 .kp .wide{grid-column:span 3;min-height:48px;font-size:16px}
-.kp .pri{background:var(--em);color:var(--on-em);border-color:var(--em)}
+.kp .pri{background:var(--em);color:var(--on-em);border-color:var(--em)}.kp .mv[aria-pressed=true]{background:#e0306f;color:#fff;border-color:#e0306f}
 .sk-tot small{color:var(--mut);font-size:11px;letter-spacing:.04em;font-weight:700}
 .sk-tot>b{display:block;font-size:34px;line-height:1.1}.sk-tot>b span{font-size:15px;color:var(--mut)}
 .sk-t{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
@@ -494,7 +494,7 @@ const DANG = {R: 0, DR: 45, D: 90, DL: 135, L: 180, UL: 225, U: 270, UR: 315};
 const DNAME = {UL: 'NW', U: 'N', UR: 'NE', L: 'W', R: 'E', DL: 'SW', D: 'S', DR: 'SE'};
 const DOORS = {Door: 3, 'Sliding door': 6, Window: 3, Opening: 4, 'Garage door': 16};
 const ADDAREAS = [['Garage', 'Garage'], ['Carport', 'Carport'], ['Porch', 'Porch'], ['Patio', 'Patio'], ['Deck', 'Deck'], ['Balcony', 'Balcony'], ['Open to below', 'Open to below'], ['Unfinished', 'Unfinished area'], ['Room', 'Interior walls (room)']];
-let skPDir = null, skTool = 'select', skFloor = '1st', skBld = 'b1', skDoor = 'Door', skRoom = 'Bedroom', skRoomQ = '', skNote = '', skUndo = [], skRedo = [], skSheet = false;
+let skPDir = null, skCurPt = null, skMoveOn = false, skTool = 'select', skFloor = '1st', skBld = 'b1', skDoor = 'Door', skRoom = 'Bedroom', skRoomQ = '', skNote = '', skUndo = [], skRedo = [], skSheet = false;
 const skLevel = () => skFloor;
 const bldOf = (S, id) => (S.blds || []).find(b => b.id === id) || {id: 'b1', type: 'Main dwelling', name: 'Main dwelling'};
 const onFloor = sh => sh.level === skFloor && (sh.bld || 'b1') === skBld;
@@ -554,7 +554,8 @@ function skBody(o) {
     let tr = ''; for (let j = 1; j < 10; j++) tr += `M0 ${j}H3.5`;
     sym += `<g transform="translate(${it.x} ${it.y}) rotate(${it.rot || 0}) translate(-1.75 -5)"><rect width="3.5" height="10" fill="#fff" stroke="#0b0c0d" stroke-width="1.5" vector-effect="non-scaling-stroke"/><path d="${tr}" stroke="#5c6268" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="M1.75 9V1.2M1.1 2.2L1.75 1.2 2.4 2.2" fill="none" stroke="#0b0c0d" stroke-width="1.5" vector-effect="non-scaling-stroke"/></g>`;
   }
-  if (!o.exp && skTool === 'draw' && skPDir) { const a = skOpen(), st = a ? skPts(a).slice(-1)[0] : null; if (st) { const L = parseLen(skBuf), n = L > 0 ? L : 3, g = DANG[skPDir] * Math.PI / 180, e2 = [st[0] + Math.cos(g) * n, st[1] + Math.sin(g) * n]; front += `<line x1="${st[0]}" y1="${st[1]}" x2="${e2[0]}" y2="${e2[1]}" stroke="#e0306f" stroke-width="3" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/>`; } }
+  if (!o.exp && skTool === 'draw') { const c = skCursor(), a = skOpen(); if (c && !(a && a.walls.length)) front += `<g stroke="#e0306f" stroke-width="2" vector-effect="non-scaling-stroke"><line x1="${c[0] - 14 * k}" y1="${c[1]}" x2="${c[0] + 14 * k}" y2="${c[1]}" vector-effect="non-scaling-stroke"/><line x1="${c[0]}" y1="${c[1] - 14 * k}" x2="${c[0]}" y2="${c[1] + 14 * k}" vector-effect="non-scaling-stroke"/></g><circle cx="${c[0]}" cy="${c[1]}" r="${6 * k}" fill="none" stroke="#e0306f" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`; }
+  if (!o.exp && skTool === 'draw' && skPDir) { const st = skCursor(); if (st) { const L = parseLen(skBuf), n = L > 0 ? L : 3, g = DANG[skPDir] * Math.PI / 180, e2 = [st[0] + Math.cos(g) * n, st[1] + Math.sin(g) * n]; front += `<line x1="${st[0]}" y1="${st[1]}" x2="${e2[0]}" y2="${e2[1]}" stroke="#e0306f" stroke-width="3" stroke-dasharray="6 5" vector-effect="non-scaling-stroke"/>`; } }
   for (const L of S.labels) if (L.level === o.level && (L.bld || 'b1') === o.bld) front += `<text x="${L.x}" y="${L.y}" font-size="${L.note ? fs * 0.95 : fs * 1.15}" font-style="italic" font-weight="${L.note ? 400 : 500}" fill="${L.note ? '#5c6268' : '#0b0c0d'}" ${T}>${esc(L.t)}</text>`;
   return grid + back + sym + dots + front;
 }
@@ -576,13 +577,14 @@ function skDisp() {
   const el = $('#skDisp'); if (!el) return;
   const S = sk(), a = S.shapes[S.act], open = a && !a.closed && onFloor(a), len = parseLen(skBuf);
   const dn = skPDir ? DNAME[skPDir] : '';
+  if (skMoveOn) { el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}${dn ? ' <span class="dn">' + dn + '</span>' : ''}</b><small>${len > 0 ? (dn ? 'Enter moves ' + ft(len) + ' ft ' + dn + ' without drawing' : 'Pick a direction, then Enter to move') : 'Move: tap an arrow to jump to the next corner, or type a distance, pick a direction, Enter'}</small>`; return; }
   el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}${dn ? ' <span class="dn">' + dn + '</span>' : ''}</b><small>${/[×∠↱↰]/.test(skBuf) ? 'Tap Enter' : len > 0 && dn ? 'Enter adds ' + ft(len) + ' ft ' + dn : len > 0 ? 'Pick a direction, then Enter' : dn ? 'Type the length, then Enter' : open && a.walls.length ? 'Next wall: type the length, pick a direction, Enter' : 'Tap where the first wall starts, or type a length, pick a direction, Enter. 25 × 27 then Enter draws a box.'}</small>`;
 }
 function skKeypad() {
   const k = (v, l, s, cls) => `<button data-skp="${v}" class="${cls || ''}">${l}${s ? `<i>${s}</i>` : ''}</button>`, dk = d => `<button data-skd="${d}" aria-pressed="${d === skPDir}">${ARROW[d]}<i>${DNAME[d]}</i></button>`;
   return `<div class="sk-disp" id="skDisp"></div><div class="kp2"><div class="kp">${['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.'].map(n => k(n, n)).join('')}${k('bs', '⌫')}${k("'", "'", 'FT')}${k('"', '"', 'IN')}${k('×', '×', 'BY')}</div>
   <div class="kp dir">${dk('UL')}${dk('U')}${dk('UR')}${dk('L')}<button data-skx="enter" class="ent">⏎<i>ENTER</i></button>${dk('R')}${dk('DL')}${dk('D')}${dk('DR')}</div></div>
-  <div class="kp ex">${k('∠', '∠', 'ANGLE')}${k('↱', '↱', 'TURN')}${k('↰', '↰', 'LEFT')}<button data-skx="bay">Bay<i>BAY</i></button><button data-skx="oct">⯃<i>OCT</i></button><button data-skx="circle">◯<i>CIRCLE</i></button><button data-skx="close" class="pri wide">Close shape</button><button data-skx="cancel" class="wide">Cancel</button></div>`;
+  <div class="kp ex">${k('∠', '∠', 'ANGLE')}${k('↱', '↱', 'TURN')}${k('↰', '↰', 'LEFT')}<button data-skx="bay">Bay<i>BAY</i></button><button data-skx="oct">⯃<i>OCT</i></button><button data-skx="circle">◯<i>CIRCLE</i></button><button data-skx="move" class="wide mv" aria-pressed="${skMoveOn}">✥ Move${skMoveOn ? ' is on: arrows jump to the next corner' : ' to the next point'}</button><button data-skx="close" class="pri wide">Close shape</button><button data-skx="cancel" class="wide">Cancel</button></div>`;
 }
 function skTotals() {
   const S = sk(), t = glaTotals(cur), rows = [];
@@ -644,17 +646,30 @@ function skUI() {
 }
 function skNew(kind) {
   const S = sk(), here = S.shapes.filter(onFloor), p = here[here.length - 1] || S.shapes.find(s => (s.bld || 'b1') === skBld);
-  const sh = {id: 's' + Math.random().toString(36).slice(2, 8), bld: skBld, kind: kind || (bldOf(S, skBld).type === 'Detached garage' ? 'Garage' : bldOf(S, skBld).type === 'Outbuilding' ? 'Other' : 'Living'), level: skFloor, name: ({'Detached ADU': 'ADU', Dwelling: 'Dwelling', Outbuilding: 'Outbuilding', Unit: bldOf(S, skBld).name}[bldOf(S, skBld).type] || '') + (kind && kind !== 'Living' ? '' : ''), start: p ? {...p.start} : {x: 0, y: 0}, walls: [], closed: false, fresh: true};
+  const sh = {id: 's' + Math.random().toString(36).slice(2, 8), bld: skBld, kind: kind || (bldOf(S, skBld).type === 'Detached garage' ? 'Garage' : bldOf(S, skBld).type === 'Outbuilding' ? 'Other' : 'Living'), level: skFloor, name: ({'Detached ADU': 'ADU', Dwelling: 'Dwelling', Outbuilding: 'Outbuilding', Unit: bldOf(S, skBld).name}[bldOf(S, skBld).type] || '') + (kind && kind !== 'Living' ? '' : ''), start: skCurPt ? {x: skCurPt[0], y: skCurPt[1]} : p ? {...p.start} : {x: 0, y: 0}, walls: [], closed: false, fresh: true};
   S.shapes.push(sh); S.act = S.shapes.length - 1; skSel = null; return sh;
+}
+function skCursor() { const a = skOpen(); if (a && !a.fresh) return skPts(a).slice(-1)[0]; if (skCurPt) return skCurPt; if (a) return [a.start.x, a.start.y]; return null; }
+function skSetCur(pt) { skCurPt = [r2(pt[0]), r2(pt[1])]; const a = skOpen(); if (a && (a.fresh || !a.walls.length)) a.start = {x: skCurPt[0], y: skCurPt[1]}; }
+function skNextPoint(d) {
+  const S = sk(), c = skCursor() || [0, 0], g = DANG[d] * Math.PI / 180, v = [Math.cos(g), Math.sin(g)]; let best = null, bs = Infinity;
+  for (const sh of S.shapes) if (onFloor(sh)) for (const q of skPts(sh)) { const dx = q[0] - c[0], dy = q[1] - c[1], al = dx * v[0] + dy * v[1], pp = Math.abs(dx * v[1] - dy * v[0]); if (al <= 0.05 || Math.atan2(pp, al) > Math.PI / 6) continue; const sc = al + 2 * pp; if (sc < bs) { bs = sc; best = q; } }
+  return best;
 }
 function skOpen() { const S = sk(), a = S.shapes[S.act]; return a && !a.closed && onFloor(a) ? a : null; }
 function skAddWall(a, w) {
   delete a.fresh; a.walls.push(w); skBuf = '';
   if (a.walls.length >= 3 && skGap(a) < 0.05) { a.closed = true; toast(skName(a) + ' closed · ' + Math.round(skArea(a)).toLocaleString() + ' sq ft'); }
+  const q = a.closed ? [a.start.x, a.start.y] : skPts(a).slice(-1)[0]; skCurPt = [r2(q[0]), r2(q[1])];
 }
 function skHeading(a) { const w = a && a.walls[a.walls.length - 1]; return w ? (w.ang != null ? w.ang : DANG[w.dir]) : 0; }
 const angWall = (len, ang) => { ang = ((ang % 360) + 360) % 360; const d = Object.keys(DANG).find(k => Math.abs(DANG[k] - ang) < 0.01); return d ? {dir: d, len: r2(len)} : {ang: r2(ang), len: r2(len)}; };
 function skDir(d) {
+  if (skMoveOn && !(parseLen(skBuf) > 0)) {
+    const o = skOpen(); if (o && o.walls.length) return toast('Close or cancel this outline before moving');
+    const q = skNextPoint(d); if (!q) return toast('No corner that way. Type a distance and press Enter to move.');
+    skSetCur(q); save(); return skDraw();
+  }
   skPDir = d;
   for (const b of document.querySelectorAll('#skBox [data-skd]')) b.setAttribute('aria-pressed', b.dataset.skd === d);
   skDisp(); skCanvas();
@@ -676,6 +691,7 @@ function skEnter() {
   const L = parseLen(b);
   if (!(L > 0 && L < 1000)) return toast('Type the wall length first');
   if (!skPDir) return toast('Pick a direction arrow, then Enter');
+  if (skMoveOn) { const o = skOpen(); if (o && o.walls.length) return toast('Close or cancel this outline before moving'); const c = skCursor() || [0, 0], g = DANG[skPDir] * Math.PI / 180; skSetCur([c[0] + Math.cos(g) * L, c[1] + Math.sin(g) * L]); skBuf = ''; save(); return skDraw(); }
   skSnap(); const a = skOpen() || skNew();
   skAddWall(a, {dir: skPDir, len: r2(L)}); save(); skDraw();
 }
@@ -708,6 +724,7 @@ function skTap(wx, wy) {
   if (skTool === 'draw') {
     const [x, y] = skCorner(wx, wy); skSnap();
     let a = skOpen();
+    skCurPt = [x, y];
     if (!a) { a = skNew(); a.start = {x, y}; delete a.fresh; save(); return skDraw(); }
     if (a.fresh) { a.start = {x, y}; delete a.fresh; save(); return skDraw(); }
     const p = skPts(a), l = p[p.length - 1], dx = x - l[0], dy = y - l[1], L = Math.hypot(dx, dy);
@@ -781,6 +798,7 @@ function skBind() {
     if (x === 'fit') { skView = null; return skDraw(); }
     if (x === 'zin' || x === 'zout') { const v = skView || skVB, f = x === 'zin' ? 0.8 : 1.25, cx = v[0] + v[2] / 2, cy = v[1] + v[3] / 2; skView = [cx - v[2] * f / 2, cy - v[3] * f / 2, v[2] * f, v[3] * f]; return skDraw(); }
     if (x === 'enter') return skEnter();
+    if (x === 'move') { skMoveOn = !skMoveOn; return skDraw(); }
     if (x === 'bay') return skBay();
     if (x === 'oct' || x === 'circle') return skShape(x);
     if (x === 'cancel') { skBuf = ''; const o = skOpen(); if (o && !o.walls.length) { S.shapes.splice(S.shapes.indexOf(o), 1); S.act = -1; save(); return skDraw(); } return skDisp(); }
@@ -791,8 +809,8 @@ function skBind() {
   };
   box.onchange = e => {
     const id = e.target.id, v = e.target.value, S = sk(), a = S.shapes[S.act];
-    if (id === 'skBldSel') { skBld = v; const f = S.shapes.find(s => (s.bld || 'b1') === v); skFloor = f ? f.level : '1st'; S.act = -1; skSel = null; skView = null; e.target.blur(); return skDraw(); }
-    if (id === 'skFloorSel') { skFloor = v; S.act = -1; skSel = null; e.target.blur(); return skDraw(); }
+    if (id === 'skBldSel') { skCurPt = null; skBld = v; const f = S.shapes.find(s => (s.bld || 'b1') === v); skFloor = f ? f.level : '1st'; S.act = -1; skSel = null; skView = null; e.target.blur(); return skDraw(); }
+    if (id === 'skFloorSel') { skCurPt = null; skFloor = v; S.act = -1; skSel = null; e.target.blur(); return skDraw(); }
     if (id === 'skMeasSel') { S.measure = v; save(); return skDraw(); }
     if (!a) return;
     skSnap();
@@ -878,7 +896,7 @@ async function openInsp(id) {
   cur = cur && cur.id === id ? cur : list.find(c => c.id === id) || cur;
   if (!cur) return showList();
   pics = await photosOf(cur.id);
-  sec = 0; skView = null; skSel = null; skMove = false; skBuf = ''; glaMode = null; skLab = null; skTool = 'select'; skPDir = null; skFloor = '1st'; skBld = 'b1'; skUndo = []; skRedo = []; skSheet = false; $('#home').hidden = false; $('#brand').hidden = true; $('#foot').hidden = false; $('#tabs').hidden = false;
+  sec = 0; skView = null; skSel = null; skMove = false; skBuf = ''; glaMode = null; skLab = null; skTool = 'select'; skPDir = null; skCurPt = null; skMoveOn = false; skFloor = '1st'; skBld = 'b1'; skUndo = []; skRedo = []; skSheet = false; $('#home').hidden = false; $('#brand').hidden = true; $('#foot').hidden = false; $('#tabs').hidden = false;
   render();
 }
 function renderTabs() {

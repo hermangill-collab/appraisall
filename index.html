@@ -299,8 +299,13 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 </style>
 <style>
 .lirow{display:flex;gap:8px;align-items:stretch;margin-bottom:10px}.lirow .li{margin:0;flex:1}
+.lirow .li{min-width:0;flex-direction:column;align-items:flex-start;gap:6px}.lirow .li>div{min-width:0;overflow-wrap:anywhere}.lirow .pill{margin-left:0}.lirow .lidel{min-width:48px}.licopy{min-width:46px}
 .lidel{min-width:56px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:#b0103a;font-weight:800;font-size:14px;touch-action:manipulation}
-.lidel svg{width:22px;height:22px}.lidel.sure{background:#b0103a;color:#fff;border-color:#b0103a}
+.lidel svg{width:22px;height:22px}
+.licopy{min-width:48px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);touch-action:manipulation}.licopy svg{width:20px;height:20px}
+.lihint{margin:6px 2px 0}.gone{margin-top:18px;border-top:1px solid var(--line);padding-top:10px}.gone summary{font-weight:800;cursor:pointer;padding:6px 0}
+.gonerow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.gonerow small{display:block;color:var(--mut)}
+.qt .qmic.on{background:#b0103a;color:#fff;border-color:#b0103a}.lidel.sure{background:#b0103a;color:#fff;border-color:#b0103a}
 </style>
 <footer id="foot" hidden><button id="prev">Back</button><button id="next">Next</button></footer>
 <div id="cam" hidden><video id="camV" playsinline autoplay muted></video><img id="camLast" alt="">
@@ -969,6 +974,15 @@ function blank() {
   return {id: 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), created: Date.now(), updated: Date.now(), status: 'In progress',
     d: {inspDate: today(), form: 'UAD 3.6', ptype: 'Detached', scope: 'Interior and exterior', software: 'apprAIz', levels: 1, units: 1, kitchens: 1, stories: 1, atticL: ['Scuttle'], atticEx: 'Yes', atticObs: 'No', outdoor: ['Porch'], amLiv: {m: ['Porch']}, zoneComp: 'Legal'}, areas: []};
 }
+/* a new job that reuses the answers that are the same for the building or tract (other units in a condo project, other houses in a subdivision) */
+function copyJob(src) {
+  const c = blank(), sd = src.d, keep = new Set(['form', 'ptype', 'scope', 'software', 'purpose', 'loan', 'city', 'units']), skip = new Set(['address', 'inspDate']);
+  const walk = fs => { for (const f of fs || []) { if (f.k) keep.add(f.k.split('.')[0]); if (f.fields) walk(f.fields); } };
+  for (const s of secs(sd)) if (['site', 'proj', 'ext', 'hvac', 'car'].includes(s.id)) walk(s.fields);
+  if (isCondo(sd) && sd.quality) keep.add('quality');
+  for (const k of keep) if (!skip.has(k) && sd[k] !== undefined) c.d[k] = JSON.parse(JSON.stringify(sd[k]));
+  c.d.copiedFrom = sd.address || ''; return c;
+}
 let saveT;
 async function saveNow() { if (!cur) return; clearTimeout(saveT); try { await tx('insp', 'readwrite', s => s.put(cur)); $('#save').textContent = 'Saved'; } catch (e) { $('#save').textContent = 'Not saved!'; } }
 addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
@@ -1612,13 +1626,17 @@ function missing(c) {
 
 /* ---------- views ---------- */
 async function showList() {
-  cur = null; location.hash = ''; toast.add = null; $('#formSel').hidden = true;
-  list = (await all('insp')).sort((a, b) => b.updated - a.updated);
+  cur = null; wakeOff(); location.hash = ''; toast.add = null; $('#formSel').hidden = true;
+  const every = (await all('insp')).sort((a, b) => b.updated - a.updated), MONTH = 30 * 864e5;
+  for (const c of every) if (c.deleted && Date.now() - c.deleted > MONTH) { for (const ph of await photosOf(c.id)) await tx('photos', 'readwrite', st => st.delete(ph.id)); await tx('insp', 'readwrite', st => st.delete(c.id)); }
+  list = every.filter(c => !c.deleted); const gone = every.filter(c => c.deleted && Date.now() - c.deleted <= MONTH);
   $('#home').hidden = true; $('#tabs').hidden = true; $('#foot').hidden = true;
   $('#hsub').textContent = ''; $('#brand').hidden = false;
   $('#view').innerHTML = `<button class="big" id="new">+ New inspection</button><button class="pastej" id="pasteJob">Paste a job from Claude</button>` + (list.length || lastBk() ? backupBar(list) : `<div class="bk"><div><b>Moving from another phone?</b><small>Restore a backup file to bring your inspections over.</small></div><div class="bkb"><label>Restore<input type="file" accept=".zip,.json,application/zip,application/json" id="bkFile"></label></div></div>`) +
-    (list.length ? list.map(c => `<div class="lirow"><button class="li" data-id="${esc(c.id)}"><div><b>${esc(c.d.address || 'No address yet')}</b><small>${esc([c.d.city, c.d.inspDate, c.d.form].filter(Boolean).join(' · '))}</small></div><span class="pill ${c.status === 'Complete' ? 'done' : ''}">${esc(c.status)}</span></button><button class="lidel" data-del="${esc(c.id)}" aria-label="Delete ${esc(c.d.address || 'inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join('')
-      : `<div class="empty">No inspections yet. Everything you enter stays on this phone, even with no signal, until you send it.</div>`);
+    (list.length ? list.map(c => `<div class="lirow"><button class="li" data-id="${esc(c.id)}"><div><b>${esc(c.d.address || 'No address yet')}</b><small>${esc([c.d.city, c.d.inspDate, c.d.form].filter(Boolean).join(' · '))}</small></div><span class="pill ${c.status === 'Complete' ? 'done' : ''}">${esc(c.status)}</span></button><button class="licopy" data-copy="${esc(c.id)}" aria-label="New job from ${esc(c.d.address || 'this inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button class="lidel" data-del="${esc(c.id)}" aria-label="Delete ${esc(c.d.address || 'inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join('')
+      : `<div class="empty">No inspections yet. Everything you enter stays on this phone, even with no signal, until you send it.</div>`) +
+    (list.length ? '<p class="note lihint">Tip: the copy button starts a new job with the site, project, exterior and heating answers from that one: handy for another unit in the same building or a house in the same tract.</p>' : '') +
+    (gone.length ? `<details class="gone"><summary>Recently deleted (${gone.length})</summary><p class="note">Kept for 30 days, then removed for good.</p>${gone.map(c => `<div class="gonerow"><div><b>${esc(c.d.address || 'No address yet')}</b><small>Deleted ${esc(new Date(c.deleted).toLocaleDateString([], {month: 'short', day: 'numeric'}))}</small></div><button class="chip" data-undel="${esc(c.id)}">Restore</button></div>`).join('')}</details>` : '');
   const bn = $('#bkNow'); if (bn) bn.onclick = backupAll;
   $('#pasteJob').onclick = async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) {} if (!/AppraisALL/.test(t || '')) t = prompt('Paste the job text Claude gave you') || ''; if (t.trim()) importJob(t); };
   const bs = $('#bkSave'); if (bs) bs.onclick = bkSave;
@@ -1628,14 +1646,21 @@ async function showList() {
   for (const b of document.querySelectorAll('.li')) b.onclick = () => openInsp(b.dataset.id);
   for (const b of document.querySelectorAll('.lidel')) b.onclick = async () => {
     if (b.dataset.sure !== '1') { for (const o of document.querySelectorAll('.lidel.sure')) { o.dataset.sure = ''; o.classList.remove('sure'); o.innerHTML = b.innerHTML; } b.dataset.sure = '1'; b.classList.add('sure'); b.dataset.icon = b.innerHTML; b.textContent = 'Delete?'; clearTimeout(b.t); b.t = setTimeout(() => { b.dataset.sure = ''; b.classList.remove('sure'); b.innerHTML = b.dataset.icon; }, 4000); return; }
-    const id = b.dataset.del; for (const ph of await photosOf(id)) await tx('photos', 'readwrite', st => st.delete(ph.id));
-    await tx('insp', 'readwrite', st => st.delete(id)); toast('Inspection deleted'); showList();
+    const c = every.find(x => x.id === b.dataset.del); if (!c) return; c.deleted = Date.now();
+    await tx('insp', 'readwrite', st => st.put(c)); showList(); toast('Moved to Recently deleted (bottom of the list)');
   };
+  for (const b of document.querySelectorAll('[data-undel]')) b.onclick = async () => { const c = every.find(x => x.id === b.dataset.undel); if (!c) return; delete c.deleted; await tx('insp', 'readwrite', st => st.put(c)); showList(); toast('Restored'); };
+  for (const b of document.querySelectorAll('[data-copy]')) b.onclick = async () => { const src = every.find(x => x.id === b.dataset.copy); if (!src) return; cur = copyJob(src); await tx('insp', 'readwrite', st => st.put(cur)); list = [cur, ...list]; openInsp(cur.id); toast('New job from ' + (src.d.address || 'that inspection') + ': site, project, exterior and heating copied. Enter the address'); };
 }
+/* keep the screen on while an inspection is open (TOTAL for Mobile added the same option) */
+let wake = null;
+async function wakeOn() { try { if ('wakeLock' in navigator && cur && document.visibilityState === 'visible' && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (e) { wake = null; } }
+function wakeOff() { try { if (wake) wake.release(); } catch (e) {} wake = null; }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wakeOn(); });
 async function openInsp(id) {
   cur = cur && cur.id === id ? cur : list.find(c => c.id === id) || cur;
   if (!cur) return showList();
-  pics = await photosOf(cur.id);
+  pics = await photosOf(cur.id); wakeOn();
   sec = 0; skView = null; skSel = null; skMove = false; skBuf = ''; glaMode = null; skLab = null; skTool = 'select'; skPDir = null; skCurPt = null; skMoveOn = false; skFloor = '1st'; skBld = 'b1'; skUndo = []; skRedo = []; skSheet = false; $('#home').hidden = false; $('#brand').hidden = true; $('#foot').hidden = false; $('#tabs').hidden = false;
   render();
 }
@@ -1660,7 +1685,8 @@ const QT = {
 };
 const QTF = k => { const b = k.split('.').pop(); if (/^(repairs|intDefTx|extDefTx|siteDefTx|vehDefTx|amDefTx|cc)$/.test(b) || /^f[A-Z]\w*Tx$/.test(b)) return 'repair'; return {condTx: 'cond', adverseTx: 'site', condSrc: 'src', projCondTx: 'proj', addl: 'addl', notes: 'notes'}[b] || 'other'; };
 const myQT = () => { try { return JSON.parse(localStorage.getItem('appraisall-qt') || '{}'); } catch (e) { return {}; } };
-const qtRow = k => { const fam = QTF(k), mine = myQT()[fam] || []; return `<div class="qt">${mine.map((x, i) => `<span class="qtm"><button class="chip" data-qtk="${esc(k)}" data-qtv="${esc(x)}">★ ${esc(x)}</button><button class="qtx" data-qtdel="${i}" data-qtf="${fam}" aria-label="Remove saved phrase">✕</button></span>`).join('')}${QT[fam].map(x => `<button class="chip" data-qtk="${esc(k)}" data-qtv="${esc(x)}">${esc(x)}</button>`).join('')}<button class="chip qts" data-qtsave="${esc(k)}">＋ Save this text</button></div>`; };
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const qtRow = k => { const fam = QTF(k), mine = myQT()[fam] || []; return `<div class="qt">${SR ? `<button class="chip qmic" data-mic="${esc(k)}">🎤 Speak</button>` : ''}${mine.map((x, i) => `<span class="qtm"><button class="chip" data-qtk="${esc(k)}" data-qtv="${esc(x)}">★ ${esc(x)}</button><button class="qtx" data-qtdel="${i}" data-qtf="${fam}" aria-label="Remove saved phrase">✕</button></span>`).join('')}${QT[fam].map(x => `<button class="chip" data-qtk="${esc(k)}" data-qtv="${esc(x)}">${esc(x)}</button>`).join('')}<button class="chip qts" data-qtsave="${esc(k)}">＋ Save this text</button></div>`; };
 const chipRow = (k, t, opts, v) => `<div class="chips${opts.length > 8 ? ' dense' : ''}">${opts.map(o => `<button class="chip" data-k="${esc(k)}" data-t="${t}" data-v="${esc(o)}" aria-pressed="${t === 'multi' ? (Array.isArray(v) && v.includes(o)) : v === o}">${esc(o)}</button>`).join('')}</div>`;
 function field(f, d, miss) {
   const v = getP(d, f.k), m = miss.has(f.k) || miss.has(f.k + '.m') || miss.has(f.k + '.c'), cls = 'f' + (m ? ' miss' : '') + (f.sm ? ' fsm' : ''), lab = `<div class="lab ${f.req ? 'req' : ''}">${esc(lbl(f, d))}</div>`;
@@ -1910,6 +1936,115 @@ function titanOps(c) {
   return ops;
 }
 
+/* MISMO 2.6 GSE XML, the UAD file format: opens as a new report in Titan/TOTAL, ACI, ClickFORMS, Appraise-It Pro and other forms programs.
+   Paths follow the GSE Appraisal Forms Mapping (UAD Specification Appendix B). */
+const xEsc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/\r?\n/g, '&#xA;');
+const xEl = (name, attrs, kids) => { const a = Object.entries(attrs || {}).filter(([, v]) => v !== '' && v != null).map(([k, v]) => ` ${k}="${xEsc(v)}"`).join(''), k = [].concat(kids || []).filter(Boolean).join(''); return `<${name}${a}${k ? '>' + k + '</' + name + '>' : '/>'}`; };
+const xExt = (name, inner) => xEl(name + '_EXTENSION', {}, xEl(name + '_EXTENSION_SECTION', {ExtensionSectionOrganizationName: 'UNIFORM APPRAISAL DATASET'}, xEl(name + '_EXTENSION_SECTION_DATA', {}, inner)));
+const XVIEW = {Res: 'ResidentialView', Wtr: 'WaterView', Pstrl: 'PastoralView', Woods: 'WoodsView', Prk: 'ParkView', Glfvw: 'GolfCourseView', CtySky: 'CityViewSkylineView', Mtn: 'MountainView', CtyStr: 'CityStreetView', Ind: 'IndustrialView', PwrLn: 'PowerLines', LtdSght: 'LimitedSight', Other: 'Other'};
+const XLOC = {Res: 'Residential', Ind: 'Industrial', Comm: 'Commercial', BsyRd: 'BusyRoad', WtrFr: 'WaterFront', GlfCse: 'GolfCourse', AdjPrk: 'AdjacentToPark', AdjPwr: 'AdjacentToPowerLines', Lndfl: 'Landfill', PubTrn: 'PublicTransportation', Other: 'Other'};
+const XUPD = {'Not Updated': 'NotUpdated', Updated: 'Updated', Remodeled: 'Remodeled'};
+const XTF = {'Less than one year ago': 'LessThanOneYearAgo', 'One to five years ago': 'OneToFiveYearsAgo', 'Six to ten years ago': 'SixToTenYearsAgo', 'Eleven to fifteen years ago': 'ElevenToFifteenYearsAgo', 'Timeframe unknown': 'Unknown'};
+const XFORM = {'1004': 'FNM1004', '1007': 'FNM1004', '1073': 'FNM1073', '2055': 'FNM2055', '1025': 'FNM1025', '2090': 'FNM2090'};
+const XTITLE = {FNM1004: 'Uniform Residential Appraisal Report', FNM1073: 'Individual Condominium Unit Appraisal Report', FNM2055: 'Exterior-Only Inspection Residential Appraisal Report', FNM1025: 'Small Residential Income Property Appraisal Report', FNM2090: 'Individual Cooperative Interest Appraisal Report'};
+function splitCity(t) {
+  let s = String(t || '').trim(), zip = '', st = '';
+  s = s.replace(/[,\s]*(\d{5})(?:-\d{4})?\s*$/, (m, z) => { zip = z; return ''; });
+  s = s.replace(/(?:^|[,\s]+)([A-Z]{2})\s*$/, (m, x) => { st = x; return ''; });
+  return {city: s.replace(/[,\s]+$/, '').trim(), state: st || 'CA', zip};
+}
+function mismoXML(c) {
+  let d = c.d; if (is36(d)) { d = JSON.parse(JSON.stringify(d)); convertForm(d, 'UAD 3.6', '1004'); d.form = '1004'; }
+  const FT = XFORM[F(d)] || 'FNM1004', uad = /1004|1073|2055/.test(FT), eo = FT === 'FNM2055';
+  const has = (k, v) => [].concat(d[k] || []).includes(v), yn = b => b ? 'Y' : 'N', on = k => !empty(d[k]), mt = o => mcVariants(o)[0] || '';
+  const ad = splitCity(d.city), year = +(String(d.inspDate || '').slice(0, 4)) || new Date().getFullYear(), age = d.yearBuilt > 1700 ? year - d.yearBuilt : '';
+  const code = x => String(x).split(' - ')[0], rating = v => ({N: 'Neutral', B: 'Beneficial', A: 'Adverse'})[String(v || '')[0]] || '';
+  const viewF = (d.viewF || []).slice(0, 2), locF = (d.locF || []).slice(0, 2);
+  const gla = glaTotals(c).above || (d.glaRep ? String(d.glaRep).replace(/[^\d.]/g, '') : ''), bsT = +(d.bsmtSf || glaTotals(c).bsmt || 0), bsF = bsT && d.bsmtPct ? Math.round(bsT * parseFloat(d.bsmtPct) / 100) : 0;
+  const baths = d.fullBaths != null ? (d.fullBaths || 0) + '.' + (d.halfBaths || 0) : '';
+  const gar = d.garage && d.garage !== 'None', anyCar = gar || d.carport > 0 || d.driveway > 0;
+  const attT = {'Det.': 'Detached', 'Att.': 'Attached', 'S-Det./End Unit': 'SemiDetached'}[d.attType] || '', attC = {'Det.': 'DT', 'Att.': 'AT', 'S-Det./End Unit': 'SD'}[d.attType] || '';
+  const util = (t, v) => v ? xEl('SITE_UTILITY', {_Type: t, _PublicIndicator: yn(v === 'Public'), _NonPublicIndicator: yn(v !== 'Public'), _NonPublicDescription: v === 'Public' ? '' : v === 'None' ? 'None' : (v.match(/\((.*)\)/) || [])[1] || ''}) : '';
+  const pa = (t, ex, cm) => (ex || cm) ? xEl('PROPERTY_ANALYSIS', {_Type: t, _ExistsIndicator: ex ? yn(ex === 'Yes') : '', _Comment: cm || ''}) : '';
+  const pd = (d.outdoor || []).filter(x => x === 'Patio' || x === 'Deck'), pc = (d.outdoor || []).filter(x => x === 'Porch' || x === 'Balcony');
+  const solar = d.solar && d.solar !== 'None' ? 'Solar panels: ' + ({Owned: 'owned', 'Owned, paid off': 'owned, paid off', 'Owned, financed': 'owned, financed', Leased: 'leased', PPA: 'power purchase agreement (PPA)'}[d.solar] || d.solar.toLowerCase()) : '';
+  const addl = [d.addl, solar].filter(Boolean).join('. ');
+  const othAm = [d.spa && d.spa !== 'None' ? 'Spa' : '', d.amenOther].filter(Boolean).join(', ');
+  const hv = d.heatL ? (['FWA', 'HWBB', 'Radiant'].includes(d.heatL) ? d.heatL : 'Other') : '';
+  const noUpd = d.kit26 === 'Not Updated' && d.bath26 === 'Not Updated';
+  const carTxt = anyCar ? [gar && d.garageCars ? d.garageCars + ({Attached: 'ga', Detached: 'gd', 'Built-in': 'gbi'}[d.garage] || 'g') : '', d.carport > 0 ? d.carport + 'cp' : '', d.driveway > 0 ? d.driveway + 'dw' : ''].join('') : (d.garage === 'None' ? 'None' : '');
+  /* structure */
+  const fnd = on('fnd') ? [['Slab', 'Concrete Slab'], ['Crawlspace', 'Crawl Space'], ['Basement', 'Full Basement'], ['PartialBasement', 'Partial Basement']].map(([t, o], i) => xEl('FOUNDATION', {_Type: t, _ExistsIndicator: yn(has('fnd', o))}, i === 0 && on('evid') ? ['Infestation', 'Dampness', 'Settlement'].map(x => xEl('_CONDITION', {_Type: x, _ExistsIndicator: yn(has('evid', x))})) : '')) : [];
+  const structure = xEl('STRUCTURE', {
+    LivingUnitCount: FT === 'FNM1025' ? d.units || 2 : 1, _AccessoryUnitExistsIndicator: d.units1 ? yn(d.units1 === 'One with Accessory Unit') : '',
+    StoriesCount: d.stories || '', AttachmentType: attT, BuildingStatusType: {Existing: 'Existing', Proposed: 'Proposed', 'Under Const.': 'UnderConstruction'}[d.status] || '',
+    _DesignDescription: d.design || '', PropertyStructureBuiltYear: d.yearBuilt || '', TotalRoomCount: d.rooms ?? '', TotalBedroomCount: d.beds ?? '', TotalBathroomCount: baths, GrossLivingAreaSquareFeetCount: gla || ''}, [
+    ...fnd,
+    d.sump ? xEl('FOUNDATION_FEATURE', {_Type: 'SumpPump', _ExistsIndicator: yn(d.sump === 'Yes')}) : '',
+    (bsT || d.bsmtPct || d.bsmtExit) ? xEl('BASEMENT', {SquareFeetCount: bsT || '', _FinishedPercent: d.bsmtPct || ''}, d.bsmtExit ? xEl('BASEMENT_FEATURE', {_Type: 'OutsideEntry', _ExistsIndicator: yn(d.bsmtExit === 'Yes')}) : '') : '',
+    ...[['Foundation', d.xFnd], ['Walls', d.xWalls], ['RoofSurface', d.xRoof], ['GuttersAndDownspouts', d.xGut], ['WindowType', d.xWin]].map(([t, o]) => mt(o) ? xEl('EXTERIOR_FEATURE', {_Type: t, _Description: mt(o)}) : ''),
+    d.storm ? xEl('EXTERIOR_FEATURE', {_Type: 'WindowStormSash', _Description: d.storm}) : '', d.screens ? xEl('EXTERIOR_FEATURE', {_Type: 'WindowScreens', _Description: d.screens}) : '',
+    ...[['Floors', d.iFloor], ['Walls', d.iWalls], ['TrimAndFinish', d.iTrim], ['BathroomFloors', d.iBathF], ['BathroomWainscot', d.iBathW]].map(([t, o]) => mt(o) ? xEl('INTERIOR_FEATURE', {_Type: t, _ConditionDescription: mt(o)}) : ''),
+    (hv || d.fuelL) ? xEl('HEATING', {_Type: {FWA: 'ForcedWarmAir', HWBB: 'HotWaterBaseboard', Radiant: 'Radiant', Other: 'Other'}[hv] || '', _TypeOtherDescription: hv === 'Other' && d.heatL !== 'Other' ? d.heatL : '', _FuelDescription: d.fuelL || ''}) : '',
+    d.coolL ? xEl('COOLING', {_CentralizedIndicator: yn(/Central/.test(d.coolL)), _IndividualIndicator: yn(d.coolL === 'Individual'), _OtherIndicator: yn(['Other', 'None'].includes(d.coolL)), _UnitDescription: d.coolL === 'None' ? 'None' : ''}) : '',
+    ...(on('appl') ? [['Refrigerator', 'Refrigerator'], ['RangeOven', 'Range/Oven'], ['Dishwasher', 'Dishwasher'], ['Disposal', 'Disposal'], ['Microwave', 'Microwave'], ['WasherDryer', 'Washer/Dryer'], ['Other', 'Other']].map(([t, o]) => xEl('KITCHEN_EQUIPMENT', {_Type: t, _ExistsIndicator: yn(has('appl', o))})) : []),
+    on('atticL') ? xEl('ATTIC', {_ExistsIndicator: yn(!has('atticL', 'None'))}, has('atticL', 'None') ? '' : [['DropStair', 'Drop Stair'], ['Stairs', 'Stairs'], ['Floor', 'Floor'], ['Scuttle', 'Scuttle'], ['Finished', 'Finished'], ['Heated', 'Heated']].map(([t, o]) => xEl('ATTIC_FEATURE', {_Type: t, _ExistsIndicator: yn(has('atticL', o))}))) : '',
+    d.fireplaces != null ? xEl('AMENITY', {_Type: 'Fireplace', _ExistsIndicator: yn(d.fireplaces > 0), _Count: d.fireplaces > 0 ? d.fireplaces : ''}) : '',
+    d.woodstoves != null ? xEl('AMENITY', {_Type: 'WoodStove', _ExistsIndicator: yn(d.woodstoves > 0), _Count: d.woodstoves > 0 ? d.woodstoves : ''}) : '',
+    d.outdoor ? xEl('AMENITY', {_Type: 'Patio', _ExistsIndicator: yn(pd.length), _DetailedDescription: pd.join('/')}) : '',
+    d.outdoor ? xEl('AMENITY', {_Type: 'Porch', _ExistsIndicator: yn(pc.length), _DetailedDescription: pc.join('/')}) : '',
+    d.pool ? xEl('AMENITY', {_Type: 'Pool', _ExistsIndicator: yn(d.pool !== 'None'), _DetailedDescription: d.pool !== 'None' ? d.pool : ''}) : '',
+    d.fence ? xEl('AMENITY', {_Type: 'Fence', _ExistsIndicator: yn(d.fence !== 'None'), _DetailedDescription: d.fence !== 'None' ? d.fence : ''}) : '',
+    othAm ? xEl('AMENITY', {_Type: 'Other', _ExistsIndicator: 'Y', _TypeOtherDescription: othAm}) : '',
+    (d.garage || d.carport != null || d.driveway != null) ? xEl('CAR_STORAGE', {_ExistsIndicator: yn(anyCar), _AttachmentType: gar ? {Attached: 'Attached', Detached: 'Detached', 'Built-in': 'BuiltIn'}[d.garage] || '' : ''}, [
+      xEl('CAR_STORAGE_LOCATION', {_Type: 'Driveway', _ExistsIndicator: yn(d.driveway > 0), ParkingSpacesCount: d.driveway > 0 ? d.driveway : ''}),
+      xEl('CAR_STORAGE_LOCATION', {_Type: 'Garage', _ExistsIndicator: yn(gar), ParkingSpacesCount: gar ? d.garageCars || '' : ''}),
+      xEl('CAR_STORAGE_LOCATION', {_Type: 'Carport', _ExistsIndicator: yn(d.carport > 0), ParkingSpacesCount: d.carport > 0 ? d.carport : ''})]) : '',
+    d.effAge !== undefined && d.effAge !== '' ? xEl('STRUCTURE_ANALYSIS', {}, xExt('STRUCTURE_ANALYSIS', xEl('EFFECTIVE_AGE', {GSEEffectiveAgeDescription: d.effAge}))) : '',
+    uad && (d.kit26 || d.bath26) ? xExt('CONDITION_DETAIL', [['Kitchen', d.kit26, d.kit26tf], ['Bathrooms', d.bath26, d.bath26tf]].filter(x => x[1]).map(([a, u, tf], i) => xEl('CONDITION_DETAIL', {_SequenceIdentifier: i + 1, GSEImprovementAreaType: a, GSEImprovementDescriptionType: XUPD[u] || '', GSEEstimateYearOfImprovementType: u === 'Not Updated' ? '' : XTF[tf] || ''}))) : '',
+    uad && (d.kit26 || d.bath26) ? xExt('OVERALL_CONDITION_RATING', xEl('OVERALL_CONDITION_RATING', {GSEUpdateLastFifteenYearIndicator: yn(!noUpd)})) : '',
+    xExt('STRUCTURE', xEl('STRUCTURE_INFORMATION', {GSEYearBuiltEstimationIndicator: d.yearBuilt ? 'N' : '', GSEStoriesCount: d.stories || ''}))]);
+  /* site */
+  const site = xEl('SITE', {_DimensionsDescription: d.dims || '', _AreaDescription: d.siteArea || '', _ZoningComplianceType: {Legal: 'Legal', 'Legal Nonconforming': 'Nonconforming', 'No Zoning': 'NoZoning', Illegal: 'Illegal'}[d.zoneComp] || ''}, [
+    d.shape ? xEl('SITE_FEATURE', {_Type: 'Shape', _Comment: d.shape}) : '',
+    d.viewR ? xEl('SITE_FEATURE', {_Type: 'View', _Comment: [code(d.viewR), ...viewF.map(code)].join(';') + (viewF.length < 2 ? ';' : '')}) : '',
+    d.driveway > 0 && d.drvSurf ? xEl('SITE_FEATURE', {_Type: 'Driveway', _Comment: d.drvSurf}) : '',
+    (d.femaSfha || d.femaZone) ? (() => { const [z, m] = String(d.femaZone || '').split(/\s*[·,|]\s*/); return xEl('FLOOD_ZONE', {NFIPFloodZoneIdentifier: z || '', NFIPMapIdentifier: m || ''}, xExt('FLOOD_ZONE', xEl('FLOOD_ZONE_INFORMATION', {GSEFEMASpecialFloodHazardAreaIndicator: d.femaSfha ? yn(d.femaSfha === 'Yes') : '', GSENFIPFloodZoneIdentifier: z || '', GSEFEMAFloodMapIdentifier: m || ''}))); })() : '',
+    util('Electricity', d.elec), util('Gas', d.gas), util('Water', d.water), util('SanitarySewer', d.sewer)]);
+  const offsite = [
+    ...(d.street ? ['Public', 'Private'].map(o => xEl('_OFF_SITE_IMPROVEMENT', {_Type: 'Street', _Description: d.stSurf || '', _OwnershipType: o, _ExistsIndicator: yn(d.street === o)})) : []),
+    ...(d.alley ? ['Public', 'Private'].map(o => xEl('_OFF_SITE_IMPROVEMENT', {_Type: 'Alley', _Description: d.alley === 'None' ? 'None' : 'Alley', _OwnershipType: o, _ExistsIndicator: yn(d.alley === o)})) : [])];
+  /* subject column of the sales grid (UAD ratings live here) */
+  const adj = (t, v, o) => (v !== '' && v != null) ? xEl('SALE_PRICE_ADJUSTMENT', {_Type: t, _TypeOtherDescription: o || '', _Description: v}) : '';
+  const grid = xEl('COMPARABLE_SALE', {PropertySequenceIdentifier: '0'}, [
+    xEl('LOCATION', {PropertyStreetAddress: d.address || '', PropertyStreetAddress2: [ad.city, [ad.state, ad.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')}),
+    d.rooms != null || d.beds != null ? xEl('ROOM_ADJUSTMENT', {TotalRoomCount: d.rooms ?? '', TotalBedroomCount: d.beds ?? '', TotalBathroomCount: baths}) : '',
+    adj('Location', d.locR ? [code(d.locR), ...locF.map(code)].join(';') + (locF.length < 2 ? ';' : '') : ''),
+    adj('PropertyRights', 'Fee Simple'),
+    adj('SiteArea', d.siteArea || ''),
+    adj('View', d.viewR ? [code(d.viewR), ...viewF.map(code)].join(';') + (viewF.length < 2 ? ';' : '') : ''),
+    adj('DesignStyle', attC && d.stories ? attC + d.stories + ';' + (d.design || '') : (d.design || '')),
+    adj('Quality', d.quality || ''), adj('Age', age), adj('Condition', d.condition || ''), adj('GrossLivingArea', gla || ''),
+    adj('BasementArea', d.fnd || bsT ? (bsT ? bsT + 'sf' + bsF + 'sf' + (d.bsmtExit === 'Yes' ? 'wo' : 'in') : '0sf') : ''),
+    adj('HeatingCooling', d.heatL || d.coolL ? [d.heatL, /Central/.test(d.coolL || '') ? 'CAC' : d.coolL].filter(Boolean).join('/') : ''),
+    adj('CarStorage', carTxt), adj('PorchDeck', d.outdoor ? (d.outdoor.filter(x => x !== 'None').join('/') || 'None') : ''),
+    xExt('COMPARISON_DETAIL', xEl('COMPARISON_DETAIL', {GSEOverallConditionType: d.condition || '', GSEQualityOfConstructionRatingType: d.quality || '', GSEAgeEstimationIndicator: d.yearBuilt ? 'N' : '', GSEBelowGradeTotalSquareFeetNumber: d.fnd || bsT ? bsT : '', GSEBelowGradeFinishSquareFeetNumber: bsT ? bsF : '', GSEBasementExitType: bsT ? (d.bsmtExit === 'Yes' ? 'WalkOut' : 'InteriorOnly') : ''})),
+    d.locR ? xExt('COMPARISON_LOCATION_OVERALL_RATING', xEl('COMPARISON_LOCATION_OVERALL_RATING', {GSEOverallLocationRatingType: rating(d.locR)})) : '',
+    locF.length ? xExt('COMPARISON_LOCATION_DETAIL', locF.map((x, i) => xEl('COMPARISON_LOCATION_DETAIL', {_SequenceIdentifier: i + 1, GSELocationType: XLOC[code(x)] || 'Other', GSELocationTypeOtherDescription: code(x) === 'Other' ? (d.locOther || 'Other') : ''}))) : '',
+    d.viewR ? xExt('COMPARISON_VIEW_OVERALL_RATING', xEl('COMPARISON_VIEW_OVERALL_RATING', {GSEViewOverallRatingType: rating(d.viewR)})) : '',
+    viewF.length ? xExt('COMPARISON_VIEW_DETAIL', viewF.map((x, i) => xEl('COMPARISON_VIEW_DETAIL', {_SequenceIdentifier: i + 1, GSEViewType: XVIEW[code(x)] || 'Other', GSEViewTypeOtherDescription: code(x) === 'Other' ? (d.viewOther || 'Other') : ''}))) : '']);
+  const occ = {Owner: 'OwnerOccupied', Tenant: 'TenantOccupied', Vacant: 'Vacant'}[d.occupancy] || '';
+  return '<?xml version="1.0" encoding="UTF-8"?>' + xEl('VALUATION_RESPONSE', {MISMOVersionID: '2.6GSE'}, [
+    xEl('REPORT', {AppraisalFormType: FT, _Title: XTITLE[FT], _TitleDescription: XTITLE[FT], AppraisalFormVersionIdentifier: '2005', AppraisalPurposeType: {Purchase: 'Purchase', Refinance: 'Refinance', Other: 'Other'}[d.purpose] || '', AppraisalSoftwareProductName: 'AppraisALL', AppraisalSoftwareProductVersionIdentifier: '1.0'},
+      xEl('FORM', {AppraisalReportContentSequenceIdentifier: '1', AppraisalReportContentType: 'AppraisalForm', AppraisalReportContentName: FT === 'FNM1004' ? 'URAR [UAD Version]' : XTITLE[FT] + (uad ? ' [UAD Version]' : ''), AppraisalReportContentIdentifier: uad ? 'UAD Version 9/2011' : '', AppraisalReportContentIsPrimaryFormIndicator: 'Y'})),
+    xEl('PARTIES', {}, xEl('APPRAISER', {}, xEl('INSPECTION', {AppraisalInspectionPropertyType: 'Subject', AppraisalInspectionType: eo || (is36(c.d) && extOnly(c.d)) ? 'ExteriorOnly' : 'ExteriorAndInterior', InspectionDate: d.inspDate || ''}))),
+    xEl('PROPERTY', {_StreetAddress: d.address || '', _City: ad.city, _State: ad.state, _PostalCode: ad.zip, _CurrentOccupancyType: occ, _RightsType: 'FeeSimple'}, [
+      structure, ...offsite, site,
+      pa('AdditionalFeatures', '', addl), pa('PropertyCondition', '', d.condTx), pa('PhysicalDeficiency', d.defic, d.defic === 'Yes' ? d.repairs : ''),
+      pa('ConformsToNeighborhood', d.conform, d.conform === 'No' ? d.conformTx : ''), pa('UtilitiesAndOffSiteImprovementsConformToNeighborhood', d.utilTyp, ''), pa('AdverseSiteConditions', d.adverse, d.adverse === 'Yes' ? d.adverseTx : '')]),
+    xEl('VALUATION_METHODS', {}, xEl('SALES_COMPARISON', {}, grid))]);
+}
+
 function switchForm(to) {
   const d = cur.d, from = F(d); if (!to || to === from) return;
   const n = convertForm(d, from, to); d.form = to; formChanged(d); save(); render();
@@ -1950,6 +2085,14 @@ function bind() {
   for (const b of document.querySelectorAll('[data-cam]')) b.onclick = () => camOpen(b.dataset.cam);
   for (const b of document.querySelectorAll('[data-rotp]')) b.onclick = () => rotPhoto(b.dataset.rotp);
   for (const b of document.querySelectorAll('[data-movp]')) b.onclick = () => photoActions(b.dataset.movp);
+  for (const b of document.querySelectorAll('[data-mic]')) b.onclick = () => {
+    if (b.rec) { b.rec.stop(); return; }
+    const k = b.dataset.mic, r = new SR(); r.lang = 'en-US'; r.interimResults = false; r.continuous = true; b.rec = r; b.textContent = '■ Stop'; b.classList.add('on');
+    r.onresult = e => { let t = ''; for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) t += e.results[i][0].transcript; t = t.trim(); if (!t) return; t = t[0].toUpperCase() + t.slice(1) + (/[.!?]$/.test(t) ? '' : '.'); const v0 = getP(d, k) || ''; setP(d, k, (v0 && !/\s$/.test(v0) ? v0 + ' ' : v0) + t); save(); const el = document.querySelector(`[data-k="${CSS.escape(k)}"]`); if (el) el.value = getP(d, k); };
+    r.onerror = e => { if (e.error !== 'aborted' && e.error !== 'no-speech') toast('Speech needs a signal here. The mic on the keyboard also works'); };
+    r.onend = () => { b.rec = null; b.textContent = '🎤 Speak'; b.classList.remove('on'); };
+    try { r.start(); } catch (e) { r.onend(); }
+  };
   const mf = $('#mfilt'); if (mf) mf.onclick = () => { onlyMiss = !onlyMiss; render(); };
   for (const b of document.querySelectorAll('[data-qtv]')) b.onclick = () => { const k = b.dataset.qtk, v0 = getP(d, k) || ''; setP(d, k, (v0 && !/\s$/.test(v0) ? v0 + ' ' : v0) + b.dataset.qtv); save(); const y = scrollY; render(); scrollTo(0, y); };
   for (const b of document.querySelectorAll('[data-qtsave]')) b.onclick = () => { const k = b.dataset.qtsave, v = String(getP(d, k) || '').trim(); if (!v) return toast('Type the text first, then save it'); const q = myQT(), fam = QTF(k); q[fam] = [...new Set([v, ...(q[fam] || [])])].slice(0, 30); try { localStorage.setItem('appraisall-qt', JSON.stringify(q)); } catch (e) {} toast('Saved to your quick text'); const y = scrollY; render(); scrollTo(0, y); };
@@ -1970,8 +2113,7 @@ function bind() {
   const md = $('#markDone'); if (md) md.onclick = () => { cur.status = cur.status === 'Complete' ? 'In progress' : 'Complete'; save(); render(); };
   const dl = $('#del'); if (dl) dl.onclick = async () => {
     if (dl.dataset.sure !== '1') { dl.dataset.sure = '1'; dl.textContent = 'Tap again to delete for good'; return; }
-    for (const p of pics) await tx('photos', 'readwrite', st => st.delete(p.id));
-    await tx('insp', 'readwrite', st => st.delete(cur.id)); showList();
+    cur.deleted = Date.now(); await tx('insp', 'readwrite', st => st.put(cur)); showList(); toast('Moved to Recently deleted (bottom of the list)');
   };
 }
 /* photos come in right side up: the picture is drawn the way the phone displayed it (EXIF orientation applied), then saved upright with no rotation flag left to misread */
@@ -2164,7 +2306,7 @@ function zip(files) {
   return new Blob([...parts, ...cd, new Uint8Array(e.buffer)], {type: 'application/zip'});
 }
 /* works with any appraisal software: a printable inspection report for the workfile, every answer as a spreadsheet, photos named by caption, sketches as images */
-const README_TXT = ['AppraisALL inspection package', '', 'inspection-report.html  Open in any browser to read or print it, or save it as a PDF for your workfile (keep this folder together so the photos show).', 'fields.csv              Every answer, labeled the way the form labels it. Opens in Excel or Google Sheets.', 'photos/                 Photos in photo-addendum order, named by caption. Drag them onto the photo pages in any appraisal software.', 'sketch-*.png / .svg     The sketch for each building and floor, to insert as an image in any sketch or forms program.', 'summary.txt             Plain-text summary.', 'inspection.json         All the data, for AppraisALL Fill (Titan) and other tools.'].join('\r\n');
+const README_TXT = ['AppraisALL inspection package', '', 'inspection-report.html  Open in any browser to read or print it, or save it as a PDF for your workfile (keep this folder together so the photos show).', 'fields.csv              Every answer, labeled the way the form labels it. Opens in Excel or Google Sheets.', 'inspection-mismo.xml    The inspection in the standard UAD (MISMO 2.6) file format. Open it in Titan (File, Open UAD or MISMO XML), TOTAL, ACI, ClickFORMS, Appraise-It Pro or any program that imports MISMO XML to start the report with the inspection filled in.', 'photos/                 Photos in photo-addendum order, named by caption. Drag them onto the photo pages in any appraisal software.', 'sketch-*.png / .svg     The sketch for each building and floor, to insert as an image in any sketch or forms program.', 'summary.txt             Plain-text summary.', 'inspection.json         All the data, for AppraisALL Fill (Titan) and other tools.'].join('\r\n');
 function fieldsCSV() {
   const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', L = [['Section', 'Field', 'Value', 'Path'].map(q).join(',')];
   for (const b of formFields(cur.d)) { let head = ''; for (const r of b.rows) { if (r.head) { head = r.head; continue; } L.push([b.section, r.label, r.text, r.path].map(q).join(',')); } }
@@ -2191,7 +2333,7 @@ async function sendPkg() {
   for (const p of [...pics].sort((a, b) => idx(a.label) - idx(b.label) || a.ts - b.ts)) { const sl = SL.find(x => x.k === p.label) || {t: p.label, a: p.label, s: p.sec || PSEC.sup}, cap = capOf(sl, az), nm = 'photos/' + String(n++).padStart(2, '0') + '-' + cap.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.jpg'; files.push({name: nm, data: new Uint8Array(await p.blob.arrayBuffer())}); meta.push({file: nm, box: p.label, caption: cap, titanCaption: sl.t, appraizType: sl.a, appraizSection: sl.s, taken: new Date(p.ts).toISOString()}); }
   const json = {app: 'AppraisALL', version: 1, id: cur.id, status: cur.status, created: cur.created, updated: cur.updated, form: {name: F(d), uad: is36(d) ? '3.6' : '2.6', exteriorOnly: extOnly(d), sections: formFields(d).map(b => ({section: b.section, fields: b.rows.filter(r => !r.head).map(r => ({label: r.label, path: r.path, value: r.value}))}))}, roomsByLevel: roomsByLevel(cur), govRepairs: isGov(d) ? fhaRepairs(d) : null, titan: {fields: titanOps(cur), note: 'For the AppraisALL Fill button in Titan (1004 / 2055 UAD field names)'}, answers: d, areas: cur.areas.map(a => ({...a, sf: Math.round(areaSf(a))})), gla: {aboveGrade: t.above, basement: t.bsmt, other: Object.fromEntries(Object.entries(t.other).map(([k, v]) => [k, Math.round(v)]))}, sketch: cur.sketch && cur.sketch.shapes.length ? {units: 'feet', standard: 'ANSI Z765-2021', buildings: cur.sketch.blds, doorsAndWindows: cur.sketch.doors, symbolsAndStairs: cur.sketch.items, measuredTo: skMeas() + ' walls', axes: 'x to the right, y down; walls walked in order from start', labels: cur.sketch.labels || [], ansiCheck: skAnsi().map(([c, tx]) => ({status: c, text: tx})), shapes: cur.sketch.shapes.map(sh => ({id: sh.id, building: bldOf(cur.sketch, sh.bld).name, name: skName(sh), kind: sh.kind, level: SKLV[sh.level], category: skCat(sh), ceiling: sh.ceil || 'ok', sqftOver7ft: sh.over7 || null, sqftUnder5ft: sh.under5 || null, connected: sh.conn !== false, closed: !!sh.closed, sf: Math.round(skArea(sh)), netSf: Math.round(skNet(sh)), cutOuts: skCutsOf(sh).map(x => x.id), calculations: skCalc(sh).map(q => q.txt), wallsMissBy: r2(skGap(sh)), start: sh.start, walls: sh.walls, points: skPts(sh).map(q => [r2(q[0]), r2(q[1])])}))} : null, photos: meta, missing: missing(cur).map(x => x.label)};
   if (cur.sketch) for (const b of sk().blds) for (const lv of Object.keys(SKLV)) { const x = skExport(lv, b.id); if (!x) continue; files.push({name: 'sketch-' + x.name + '.svg', data: enc.encode(x.svg)}); const png = await svgPng(x.svg, x.W, x.H); if (png) files.push({name: 'sketch-' + x.name + '.png', data: png}); }
-  files.unshift({name: 'summary.txt', data: enc.encode(summary())}, {name: 'inspection.json', data: enc.encode(JSON.stringify(json, null, 2))}, {name: 'inspection-report.html', data: enc.encode(reportHTML(meta, files.filter(f => /^sketch-.*\.png$/.test(f.name)).map(f => f.name)))}, {name: 'fields.csv', data: enc.encode(fieldsCSV())}, {name: 'READ ME.txt', data: enc.encode(README_TXT)});
+  files.unshift({name: 'summary.txt', data: enc.encode(summary())}, {name: 'inspection.json', data: enc.encode(JSON.stringify(json, null, 2))}, {name: 'inspection-report.html', data: enc.encode(reportHTML(meta, files.filter(f => /^sketch-.*\.png$/.test(f.name)).map(f => f.name)))}, {name: 'fields.csv', data: enc.encode(fieldsCSV())}, ...(cur.d.form === '1007' ? [] : [{name: 'inspection-mismo.xml', data: enc.encode(mismoXML(cur))}]), {name: 'READ ME.txt', data: enc.encode(README_TXT)});
   const safe = (d.address || 'inspection').replace(/[^A-Za-z0-9 .-]+/g, '').trim().replace(/\s+/g, ' ');
   const file = new File([zip(files)], 'AppraisALL - ' + safe + ' - ' + (d.inspDate || today()) + '.zip', {type: 'application/zip'});
   try {

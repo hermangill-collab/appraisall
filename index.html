@@ -7,14 +7,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="AppraisALL">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#008c5a">
+<meta name="theme-color" content="#0b0c0d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>AppraisALL</title>
 <style>
 /* VOICE: field tool, calm and fast. IDEA: a pharmacy-style label: big clear blocks, one task per screen.
    PICTURE: the inspection itself. COLOUR: emerald, black, white, pale pink for missing items. TYPE: system UI. LAYOUT: one column, thumb-reach buttons. */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0f0d,#eaf4ef);--mut:light-dark(#5b6661,#9fb3a9);--em:#008c5a;--em2:light-dark(#e3f5ec,#0b2a1d);--line:light-dark(#dfe5e2,#1d3a2d);--pink:light-dark(#ffd6e0,#4a1f2a);--card:light-dark(#f6f8f7,#0a2016)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0c0d);--ink:light-dark(#0b0c0d,#eef0f2);--mut:light-dark(#5c6268,#a3a9af);--em:light-dark(#141619,#d3d7db);--on-em:light-dark(#ffffff,#0b0c0d);--em2:light-dark(#e9ebed,#24282c);--line:light-dark(#dcdfe2,#2a2e33);--pink:light-dark(#ffd6e0,#4a1f2a);--card:light-dark(#f4f5f6,#16181b);--sil:linear-gradient(180deg,#fbfbfc,#c4c9ce 55%,#e8ebed)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -24,7 +24,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 </head>
 <body>
 <style>
-header{position:sticky;top:0;z-index:5;background:var(--em);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+header{position:sticky;top:0;z-index:5;background:linear-gradient(180deg,#1d2024,#050506);border-bottom:2px solid #9aa1a8;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
 .hrow{display:flex;align-items:center;gap:10px}
 .brand{font-weight:800;font-size:22px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}.bmark{width:34px;height:34px;border-radius:9px;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
 .hsub{font-size:14px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
@@ -33,7 +33,7 @@ header{position:sticky;top:0;z-index:5;background:var(--em);color:#fff;padding:c
 .tabs{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;margin:10px -14px 0;padding:0 14px 2px;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
 .tab{flex:none;scroll-snap-align:start;border:0;border-radius:99px;padding:8px 14px;background:rgba(255,255,255,.16);color:#fff;font-weight:600;font-size:15px;position:relative}
-.tab[aria-current=true]{background:#fff;color:var(--em)}
+.tab[aria-current=true]{background:var(--sil);color:#0b0c0d}
 .tab .dot{position:absolute;top:4px;right:6px;width:7px;height:7px;border-radius:50%;background:#ff9db4}
 main{padding:16px 14px;max-width:760px;margin:0 auto}
 h2{font-size:28px;line-height:1.1;margin:4px 0 14px}
@@ -43,10 +43,10 @@ h2{font-size:28px;line-height:1.1;margin:4px 0 14px}
 .miss .lab::after{content:"missing";font-size:12px;font-weight:700;color:light-dark(#8a1535,#ffb3c6);background:var(--pink);border-radius:99px;padding:0 7px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:2px solid var(--line);background:var(--bg);border-radius:14px;min-height:48px;padding:8px 14px;font-weight:600}
-.chip[aria-pressed=true]{background:var(--em);border-color:var(--em);color:#fff}
+.chip[aria-pressed=true]{background:var(--em);border-color:var(--em);color:var(--on-em)}
 .inp,textarea{width:100%;font-size:17px;min-height:50px;border:2px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--bg)}
 textarea{min-height:140px;resize:vertical}
-.inp:focus,textarea:focus,.chip:focus-visible,button:focus-visible{outline:3px solid #7fd4b0;outline-offset:1px}
+.inp:focus,textarea:focus,.chip:focus-visible,button:focus-visible{outline:3px solid #9aa3ab;outline-offset:1px}
 .step{display:flex;align-items:center;gap:10px}
 .step button{width:56px;height:52px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:26px;font-weight:700}
 .step output{min-width:56px;text-align:center;font-size:28px;font-weight:800}
@@ -68,8 +68,8 @@ textarea{min-height:140px;resize:vertical}
 .li{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:18px;padding:14px;margin-bottom:10px}
 .li b{display:block;font-size:18px}.li small{color:var(--mut)}
 .pill{margin-left:auto;font-size:13px;font-weight:700;border-radius:99px;padding:3px 10px;background:var(--em2);color:var(--em);white-space:nowrap}
-.pill.done{background:var(--em);color:#fff}
-.big{display:block;width:100%;min-height:56px;border:0;border-radius:16px;background:var(--em);color:#fff;font-weight:800;font-size:18px;margin:6px 0 14px}
+.pill.done{background:var(--em);color:var(--on-em)}
+.big{display:block;width:100%;min-height:56px;border:0;border-radius:16px;background:var(--em);color:var(--on-em);font-weight:800;font-size:18px;margin:6px 0 14px}
 .ghost{background:var(--card);color:var(--ink);border:2px solid var(--line)}
 .empty{text-align:center;color:var(--mut);padding:40px 10px}
 .area{display:grid;grid-template-columns:1fr 86px;gap:8px;border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:10px;background:var(--card)}
@@ -77,7 +77,7 @@ textarea{min-height:140px;resize:vertical}
 .area .x{text-align:center;color:var(--mut);font-weight:700}
 .sf{font-weight:800;text-align:right}
 .tot{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 16px}
-.tot div{flex:1 1 140px;background:var(--em);color:#fff;border-radius:16px;padding:12px 14px}
+.tot div{flex:1 1 140px;background:var(--em);color:var(--on-em);border-radius:16px;padding:12px 14px}
 .tot div.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .tot b{display:block;font-size:30px;line-height:1.1}
 </style>
@@ -93,18 +93,18 @@ textarea{min-height:140px;resize:vertical}
 .thumbs span{position:relative}
 .thumbs img{width:56px;height:56px;object-fit:cover;border-radius:10px;display:block}
 .thumbs button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:0;background:#111;color:#fff;font-size:14px;line-height:24px;padding:0}
-.shot label{margin-top:auto;text-align:center;border-radius:12px;background:var(--em);color:#fff;font-weight:700;padding:10px;cursor:pointer}
+.shot label{margin-top:auto;text-align:center;border-radius:12px;background:var(--em);color:var(--on-em);font-weight:700;padding:10px;cursor:pointer}
 .shot input{position:absolute;width:1px;height:1px;opacity:0}
 .chk li{margin:4px 0}.chk .ok{color:var(--em)}.chk .no{color:light-dark(#8a1535,#ffb3c6)}
 footer{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);z-index:5}
 footer button{flex:1;min-height:56px;border-radius:16px;border:2px solid var(--line);background:var(--card);font-weight:800;font-size:18px}
-footer #next{background:var(--em);border-color:var(--em);color:#fff;flex:2}
+footer #next{background:var(--em);border-color:var(--em);color:var(--on-em);flex:2}
 .toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;border-radius:12px;padding:10px 16px;font-weight:600;z-index:9;max-width:92vw}
 </style>
 <style>
 .seg{display:flex;border:2px solid var(--em);border-radius:14px;overflow:hidden;margin:2px 0 12px}
 .seg button{flex:1;min-height:44px;border:0;background:transparent;font-weight:800;color:var(--em);touch-action:manipulation}
-.seg button[aria-pressed=true]{background:var(--em);color:#fff}
+.seg button[aria-pressed=true]{background:var(--em);color:var(--on-em)}
 #skBox .tot{margin:0 0 8px;gap:8px}#skBox .tot div{padding:8px 12px;flex-basis:120px}#skBox .tot b{font-size:22px}
 #skList{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}#skList::-webkit-scrollbar{display:none}#skList .chip{flex:none}
 .sk-props{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin:8px 0}.sk-props:empty{display:none}
@@ -122,14 +122,14 @@ footer #next{background:var(--em);border-color:var(--em);color:#fff;flex:2}
 .sk-pad button,.sk-act button{border:1px solid var(--line);background:var(--card);border-radius:12px;font-weight:800;touch-action:manipulation;user-select:none;-webkit-user-select:none}
 .sk-pad .k button{min-height:50px;font-size:22px}
 .sk-pad .dir button{background:var(--em2);color:var(--em);font-size:26px}
-.sk-pad .dir button[aria-pressed=true]{background:var(--em);color:#fff}
+.sk-pad .dir button[aria-pressed=true]{background:var(--em);color:var(--on-em)}
 .sk-act{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.sk-act.two{grid-template-columns:1fr 1fr}.sk-act.three{grid-template-columns:repeat(3,1fr)}
 .sk-props .row{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}.sk-props .row .inp{grid-column:auto}
 .sk-disp select{flex:1;min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-weight:700;padding:0 8px}
 #skAnsi select{min-height:42px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-weight:700;padding:0 8px;margin:6px 0}
 .chk .tip{color:var(--mut)}
 .sk-act button{min-height:52px;font-size:16px}
-.sk-act button.pri{background:var(--em);border-color:var(--em);color:#fff}
+.sk-act button.pri{background:var(--em);border-color:var(--em);color:var(--on-em)}
 </style>
 <style>
 /* iPhone Duo and iPad: folded = phone layout; unfolded upright = roomier single column with every section tab showing;
@@ -143,7 +143,7 @@ footer #next{background:var(--em);border-color:var(--em);color:#fff;flex:2}
   .sk-pad .k button{min-height:56px}
 }
 @media (min-width:860px) and (min-height:560px){
-  .tabs{position:fixed;left:0;top:var(--hh,64px);bottom:0;width:160px;flex-direction:column;flex-wrap:nowrap;overflow-y:auto;margin:0;padding:12px 10px calc(20px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));background:var(--em);gap:6px;scroll-snap-type:none}
+  .tabs{position:fixed;left:0;top:var(--hh,64px);bottom:0;width:160px;flex-direction:column;flex-wrap:nowrap;overflow-y:auto;margin:0;padding:12px 10px calc(20px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));background:#0b0c0d;border-right:2px solid #3a3f45;gap:6px;scroll-snap-type:none}
   .tab{text-align:left;border-radius:12px;padding:12px 14px;font-size:16px}
   body:has(#tabs:not([hidden])) main{margin-left:160px;max-width:1200px}
   body:has(#tabs:not([hidden])) footer{left:160px}
@@ -319,7 +319,7 @@ function glaTotals(c) {
 const DIRS = {U: [0, -1], D: [0, 1], L: [-1, 0], R: [1, 0], UR: [Math.SQRT1_2, -Math.SQRT1_2], UL: [-Math.SQRT1_2, -Math.SQRT1_2], DR: [Math.SQRT1_2, Math.SQRT1_2], DL: [-Math.SQRT1_2, Math.SQRT1_2]};
 const ARROW = {UL: '↖', U: '↑', UR: '↗', L: '←', R: '→', DL: '↙', D: '↓', DR: '↘'};
 const KINDS = ['Living', 'Unfinished', 'ADU', 'Garage', 'Carport', 'Porch', 'Deck', 'Patio', 'Balcony', 'Open to below', 'Room', 'Other'];
-const KCOL = {Living: '#008c5a', Unfinished: '#8a6d3b', ADU: '#0b6fa4', Garage: '#59636b', Carport: '#59636b', Porch: '#b86e00', Deck: '#b86e00', Patio: '#b86e00', Balcony: '#b86e00', 'Open to below': '#c0306a', Room: '#3a4540', Other: '#7a45c4'};
+const KCOL = {Living: '#1d2024', Unfinished: '#8a6d3b', ADU: '#0b6fa4', Garage: '#59636b', Carport: '#59636b', Porch: '#b86e00', Deck: '#b86e00', Patio: '#b86e00', Balcony: '#b86e00', 'Open to below': '#c0306a', Room: '#3a4540', Other: '#7a45c4'};
 const LABELS = ['Living', 'Family', 'Dining', 'Kitchen', 'Nook', 'Bedroom', 'Primary bed', 'Bath', 'Half bath', 'Laundry', 'Closet', 'Hall', 'Foyer', 'Stairs', 'Up', 'Down', 'Office', 'Den', 'Bonus', 'Utility', 'Storage', 'Garage', 'Porch', 'Deck', 'Patio', 'Balcony', 'ADU', 'Open to below'];
 const ft1 = v => (Math.round(v * 10) / 10).toFixed(1);
 const aboveLiv = sh => sh.kind === 'Living' && sh.level !== 'Bsmt';

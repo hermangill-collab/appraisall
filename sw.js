@@ -1,4 +1,4 @@
-const CACHE = 'appraisall-v31';
+const CACHE = 'appraisall-v32';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   /* cache: 'reload' skips the browser's 10-minute copy so a new version really is new */

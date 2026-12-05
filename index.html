@@ -161,6 +161,7 @@ footer #next{background:var(--em);border-color:var(--em);color:var(--on-em);flex
 .tab{padding:8px 2px;font-size:13px;border-radius:10px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tab .dot{top:3px;right:3px}
 .tab .ts{display:none}
+.amadd{margin-bottom:12px}
 .padd{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}.padd .big{margin:0;position:relative}.padd label.big{display:flex;align-items:center;justify-content:center;cursor:pointer;text-align:center}.padd input{position:absolute;width:1px;height:1px;opacity:0}
 .thumbs img[data-movp]{cursor:pointer}
 .pick{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
@@ -811,12 +812,16 @@ function roomsByLevelHTML(c) {
 const PSEC = {ext: 'Dwelling Exterior', int: 'Unit Interior', veh: 'Vehicle Storage', amen: 'Subject Property Amenities', dis: 'Disaster Mitigation', sup: 'Supplemental Information', grn: 'Energy Efficient and Green Features'};
 const PH_SKIP = new Set(['closet', 'hall', 'stairs', 'up', 'down', 'open to below']);
 const PH_KNOWN = new Set(['living', 'family', 'dining', 'kitchen', 'nook', 'bedroom', 'primary bed', 'bath', 'half bath', 'laundry', 'office', 'den', 'bonus', 'foyer', 'utility', 'storage', 'garage', 'porch', 'deck', 'patio', 'balcony', 'adu']);
+/* captions in normal case: "Left Side", "Street Scene - Opposite Direction", never ALL CAPS */
+const ncase = t => t !== t.toUpperCase() ? t : t.toLowerCase().replace(/(^|[\s/(-])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(Adu|Co|Ac|Ev|Hvac)\b/g, m => m.toUpperCase()).replace(/^1\/2 Bath/, 'Half Bath');
+/* amenity photos you can add to the Photos tab even when they aren't checked anywhere */
+const AMEN_PH = [['Fireplace', 'Fireplace', PSEC.int], ['Woodstove', 'Wood Stove', PSEC.amen], ['Pool', 'Pool', PSEC.amen], ['Spa', 'Spa', PSEC.amen], ['Porch', 'Porch', PSEC.amen], ['Patio', 'Patio', PSEC.amen], ['Deck', 'Deck', PSEC.amen], ['Balcony', 'Balcony', PSEC.amen], ['Gazebo', 'Gazebo', PSEC.amen], ['Portico', 'Portico', PSEC.amen], ['Fence', 'Fence', PSEC.amen], ['Outdoor Kitchen', 'Outdoor Kitchen', PSEC.amen], ['Outdoor Fireplace', 'Outdoor Fireplace', PSEC.amen], ['Fire pit', 'Fire Pit', PSEC.amen], ['Sports Court', 'Sports Court', PSEC.amen], ['Outdoor Shower', 'Outdoor Shower', PSEC.amen], ['Sauna', 'Sauna', PSEC.amen], ['Elevator', 'Elevator', PSEC.amen], ['EV Station', 'EV Station', PSEC.amen], ['Shed', 'Shed', 'Outbuilding'], ['Solar', 'Solar Panels', PSEC.grn], ['View', 'View', 'Site: View'], ['Landscaping', 'Landscaping', 'Site'], ['Water Feature', 'Water Feature', PSEC.amen]];
 function SHOTS(c) {
   const d = c.d, S = c.sketch || {}, sh = (S.shapes || []).filter(x => x.walls.length), kinds = new Set(sh.map(x => x.kind)), items = new Set((S.items || []).map(x => x.name));
   const u36 = is36(d), eo = extOnly(d), condo = isCondo(d), am = k => getP(d, k + '.m') || [];
   const L = [...(S.labels || []).filter(x => !x.note).map(x => x.t), ...sh.filter(x => x.kind === 'Room' && x.name).map(x => x.name.trim())], bts = new Set((S.blds || []).filter(b => sh.some(x => (x.bld || 'b1') === b.id)).map(b => b.type));
   const cnt = t => L.filter(x => x.toLowerCase() === t.toLowerCase()).length;
-  const out = [], add = (k, t, a, sec, req) => { if (!out.some(o => o.k === k)) out.push({k, t, a, s: sec, req: !!req}); };
+  const out = [], add = (k, t, a, sec, req) => { if (!out.some(o => o.k === k)) out.push({k, t: ncase(t), a, s: sec, req: !!req}); };
   const st = (d.address || '').replace(/^\s*[\d-]+[A-Za-z]?\s+/, '').trim();
   add('Front', 'Subject Front', 'Dwelling Front', 'Dwelling Exterior + Subject Property Photo', 1);
   add('Rear', 'Subject Rear', 'Dwelling Rear', PSEC.ext, !eo);
@@ -838,15 +843,15 @@ function SHOTS(c) {
     const fb = sk ? cnt('Bath') : Math.max(1, d.fullBaths || 0), hb = sk ? cnt('Half bath') : d.halfBaths || 0;
     for (let i = 1; i <= fb; i++) add('Bath ' + i, 'BATH', 'Bathroom ' + i, PSEC.int, 1);
     for (let i = 1; i <= hb; i++) add('Half bath ' + i, '1/2 BATH', 'Half Bath' + (hb > 1 ? ' ' + i : ''), PSEC.int, 1);
-    for (const r of ['Laundry', 'Office', 'Den', 'Bonus', 'Foyer', 'Utility', 'Storage']) if (cnt(r)) { const n = r === 'Bonus' ? 'Bonus Room' : r; add(r, n.toUpperCase(), n, PSEC.int, sk); }
-    for (const n of new Set(L)) if (!PH_KNOWN.has(n.toLowerCase()) && !PH_SKIP.has(n.toLowerCase())) add('Room: ' + n, n.toUpperCase(), n, PSEC.int, sk);
+    for (const r of ['Laundry', 'Office', 'Den', 'Bonus', 'Foyer', 'Utility', 'Storage']) if (cnt(r)) { const n = r === 'Bonus' ? 'Bonus Room' : r; add(r, n, n, PSEC.int, sk); }
+    for (const n of new Set(L)) if (!PH_KNOWN.has(n.toLowerCase()) && !PH_SKIP.has(n.toLowerCase())) add('Room: ' + n, n, n, PSEC.int, sk);
     if (hasBsmt(d) || sh.some(x => x.level === 'Bsmt')) add('Basement', 'BASEMENT', 'Below-Grade Area', PSEC.int, 1);
   }
   /* every area drawn on the sketch gets its own box the moment it's drawn */
   for (const x of sh) {
     const n = skName(x);
-    if (x.kind === 'Unfinished') add('Area: ' + n, n.toUpperCase(), n, x.level === 'Bsmt' ? PSEC.int : PSEC.int + ' (Unfinished Area)', !eo);
-    if (x.kind === 'Other' || (x.kind === 'Living' && x.name && !/^(Dwelling|ADU|Outbuilding|Unit)/.test(x.name))) add('Area: ' + n, n.toUpperCase(), n, PSEC.sup, !eo);
+    if (x.kind === 'Unfinished') add('Area: ' + n, n, n, x.level === 'Bsmt' ? PSEC.int : PSEC.int + ' (Unfinished Area)', !eo);
+    if (x.kind === 'Other' || (x.kind === 'Living' && x.name && !/^(Dwelling|ADU|Outbuilding|Unit)/.test(x.name))) add('Area: ' + n, n, n, PSEC.sup, !eo);
   }
   if (!eo) {
     if (u36 ? d.atticEx === 'Yes' : (d.atticL || []).some(x => x !== 'None')) add('Attic', 'ATTIC', 'Attic', PSEC.int);
@@ -863,8 +868,8 @@ function SHOTS(c) {
   if (pool) add('Pool', 'POOL', 'Pool', PSEC.amen, 1);
   if (spa) add('Spa', 'SPA', 'Spa', PSEC.amen, 1);
   const od = u36 ? am('amLiv') : d.outdoor || [];
-  for (const o of ['Porch', 'Patio', 'Deck', 'Balcony', 'Gazebo', 'Portico']) if (od.includes(o) || cnt(o) || kinds.has(o)) add(o, o.toUpperCase(), o, PSEC.amen, kinds.has(o));
-  if (u36) for (const o of [...am('amOut'), ...am('amWat'), ...am('amWh')]) if (!['Fence', 'Irrigation System', 'Inground Pool', 'Inground Spa', 'Indoor Fireplace', 'Wood Stove', 'Multiple Zone HVAC', 'Smart Home System', 'Whole House Ventilation'].includes(o)) add(o, o.toUpperCase(), o, PSEC.amen);
+  for (const o of ['Porch', 'Patio', 'Deck', 'Balcony', 'Gazebo', 'Portico']) if (od.includes(o) || cnt(o) || kinds.has(o)) add(o, o, o, PSEC.amen, kinds.has(o));
+  if (u36) for (const o of [...am('amOut'), ...am('amWat'), ...am('amWh')]) if (!['Fence', 'Irrigation System', 'Inground Pool', 'Inground Spa', 'Indoor Fireplace', 'Wood Stove', 'Multiple Zone HVAC', 'Smart Home System', 'Whole House Ventilation'].includes(o)) add(o, o, o, PSEC.amen);
   if (items.has('Fire pit')) add('Fire pit', 'FIRE PIT', 'Fire Pit', PSEC.amen);
   const veh = am('veh'), gar = u36 ? veh.includes('Garage') || veh.includes('Parking Garage') : condo ? d.parkType === 'Garage' : d.garage && d.garage !== 'None';
   if (gar || cnt('Garage') || kinds.has('Garage') || bts.has('Detached garage')) add('Garage', 'GARAGE', 'Garage', PSEC.veh, !condo || kinds.has('Garage'));
@@ -876,6 +881,7 @@ function SHOTS(c) {
   if (items.has('AC condenser')) add('AC condenser', 'AC CONDENSER', 'Cooling System', PSEC.ext);
   const v36 = getP(d, 'view36.e') || {}, view = u36 ? am('view36').some(v => v36[v] && v36[v].i && v36[v].i !== 'Neutral') : d.viewR && !/^N/.test(d.viewR);
   if (view) add('View', 'VIEW', 'View', 'Site: View', 1);
+  for (const k of d.phAmen || []) { const a = AMEN_PH.find(x => x[0] === k); if (a) add(a[0], a[1], a[1], a[2]); }
   add('Damage', 'DEFICIENCY', 'Observed Deficiency', 'Same section as the item (Exterior, Interior, Site)');
   add('Other', 'OTHER', 'Other', PSEC.sup);
   return out;
@@ -1630,16 +1636,16 @@ function render() {
 function glaView() { return sketchView(); }
 function photoView(miss) {
   const az = isAz(), list = SHOTS(cur), keys = new Set(list.map(x => x.k));
-  for (const p of pics) if (!keys.has(p.label)) { keys.add(p.label); list.push({k: p.label, t: p.label.toUpperCase(), a: p.label, s: p.sec || PSEC.sup}); }
+  for (const p of pics) if (!keys.has(p.label)) { keys.add(p.label); list.push({k: p.label, t: p.label, a: p.label, s: p.sec || PSEC.sup}); }
   const grp = k => /^(Front|Rear|Left side|Right side|Street|Street 2)$/.test(k) ? 0 : /^(Smoke detector|CO detector|Water heater)$/.test(k) ? 2 : /^ADU/.test(k) ? 4 : /^(Damage|Other)$/.test(k) ? 5 : /^(Living room|Family room|Dining room|Kitchen|Nook|Bedroom |Bath |Half bath |Laundry|Office|Den|Bonus|Foyer|Utility|Storage|Room: |Area: |Basement|Attic|Fireplace)/.test(k) ? 1 : 3;
-  const GN = ['Exterior and street', 'Interior (rooms and areas on the sketch)', 'Smoke, CO and water heater', 'Outdoor, amenities, garage and systems', 'ADU', 'Deficiencies and other'];
+  const GN = ['Exterior and street', 'Interior (rooms and areas on the sketch)', 'Smoke, CO and water heater', 'Amenities, outdoor and garage', 'ADU', 'Deficiencies and other'];
   const box = sl => {
     const mine = pics.filter(p => p.label === sl.k), m = miss.has('ph:' + sl.k);
     return `<div class="shot ${mine.length ? 'has' : ''} ${m ? 'miss' : ''}"><b>${esc(capOf(sl, az))}</b><small>${esc((sl.h ? sl.h + '. ' : '') + (az ? sl.s : sl.req ? 'Required' : 'Optional'))}</small><div class="thumbs">${mine.map(p => `<span><img alt="Tap to move" data-movp="${esc(p.id)}" src="${thumb(p)}"><button data-delp="${esc(p.id)}" aria-label="Delete photo">✕</button><button class="rot" data-rotp="${esc(p.id)}" aria-label="Turn photo">↻</button></span>`).join('')}</div>
       ${CAM ? `<button class="take" data-cam="${esc(sl.k)}">${mine.length ? '+ Another' : 'Take photo'}</button><label class="lib">Library<input type="file" accept="image/*" multiple data-shot="${esc(sl.k)}"></label>` : `<label>${mine.length ? '+ Another' : 'Take photo'}<input type="file" accept="image/*" capture="environment" data-shot="${esc(sl.k)}"></label>`}</div>`;
   };
   return `<div class="padd"><button class="big" id="phAdd">＋ Add a photo</button><label class="big ghost">＋ From library<input type="file" accept="image/*" multiple id="phLib"></label></div><p class="note">Pick any box, or make up your own label and section. Tap a photo to move it to another box.</p><p class="note">Labels match ${az ? 'apprAIz (UAD 3.6 photo types, with the section each goes in)' : 'Titan'}. To switch, change "Finish in" on the Job tab. Rooms you label on the sketch get their own box. Required shots show pink until taken.</p>` +
-    GN.map((g, gi) => { const L = list.filter(sl => grp(sl.k) === gi); return L.length ? `<h3 class="phh">${g}</h3><div class="ph">${L.map(box).join('')}</div>` : ''; }).join('');
+    GN.map((g, gi) => { const L = list.filter(sl => grp(sl.k) === gi); if (gi === 3) { const mine = new Set(cur.d.phAmen || []), avail = AMEN_PH.filter(a => mine.has(a[0]) || !keys.has(a[0])); return `<h3 class="phh">${g}</h3><div class="sub">Add an amenity photo</div><div class="chips dense amadd">${avail.map(a => `<button class="chip" data-phamen="${esc(a[0])}" aria-pressed="${mine.has(a[0])}">${esc(az ? a[1] : a[1])}</button>`).join('')}</div>${L.length ? `<div class="ph">${L.map(box).join('')}</div>` : ''}`; } return L.length ? `<h3 class="phh">${g}</h3><div class="ph">${L.map(box).join('')}</div>` : ''; }).join('');
 }
 function thumb(p) { if (!p._u) { p._u = URL.createObjectURL(p.blob); urls.push(p._u); } return p._u; }
 function finishView() {
@@ -1868,6 +1874,11 @@ function bind() {
   for (const b of document.querySelectorAll('[data-cam]')) b.onclick = () => camOpen(b.dataset.cam);
   for (const b of document.querySelectorAll('[data-rotp]')) b.onclick = () => rotPhoto(b.dataset.rotp);
   for (const b of document.querySelectorAll('[data-movp]')) b.onclick = () => movePhoto(b.dataset.movp);
+  for (const b of document.querySelectorAll('[data-phamen]')) b.onclick = () => {
+    const k = b.dataset.phamen, a = new Set(cur.d.phAmen || []);
+    if (a.has(k)) { if (pics.some(p => p.label === k)) return toast('That box has photos. Move or delete them first'); a.delete(k); } else a.add(k);
+    cur.d.phAmen = [...a]; save(); const y = scrollY; render(); scrollTo(0, y);
+  };
   const pa = $('#phAdd'); if (pa) pa.onclick = async () => { const r = await pickDest('Where does this photo go?'); if (!r) return; if (CAM) camOpen(r.k, r.sec); else { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.capture = 'environment'; i.onchange = async () => { for (const f of i.files) await addPhoto(f, r.k, r.sec); render(); }; i.click(); } };
   const pl = $('#phLib'); if (pl) pl.onchange = async () => { const fs = [...pl.files]; if (!fs.length) return; const r = await pickDest('Where do ' + (fs.length > 1 ? 'these ' + fs.length + ' photos' : 'this photo') + ' go?'); if (!r) return; for (const f of fs) await addPhoto(f, r.k, r.sec); render(); };
   for (const b of document.querySelectorAll('[data-delp]')) b.onclick = async () => { await tx('photos', 'readwrite', s => s.delete(b.dataset.delp)); pics = pics.filter(p => p.id !== b.dataset.delp); render(); };
@@ -2036,7 +2047,7 @@ async function sendPkg() {
   const files = [], meta = [];
   let n = 1;
   const az = isAz(), SL = SHOTS(cur), idx = k => { const i = SL.findIndex(x => x.k === k); return i < 0 ? 999 : i; };
-  for (const p of [...pics].sort((a, b) => idx(a.label) - idx(b.label) || a.ts - b.ts)) { const sl = SL.find(x => x.k === p.label) || {t: p.label.toUpperCase(), a: p.label, s: p.sec || PSEC.sup}, cap = capOf(sl, az), nm = 'photos/' + String(n++).padStart(2, '0') + '-' + cap.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.jpg'; files.push({name: nm, data: new Uint8Array(await p.blob.arrayBuffer())}); meta.push({file: nm, box: p.label, caption: cap, titanCaption: sl.t, appraizType: sl.a, appraizSection: sl.s, taken: new Date(p.ts).toISOString()}); }
+  for (const p of [...pics].sort((a, b) => idx(a.label) - idx(b.label) || a.ts - b.ts)) { const sl = SL.find(x => x.k === p.label) || {t: p.label, a: p.label, s: p.sec || PSEC.sup}, cap = capOf(sl, az), nm = 'photos/' + String(n++).padStart(2, '0') + '-' + cap.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.jpg'; files.push({name: nm, data: new Uint8Array(await p.blob.arrayBuffer())}); meta.push({file: nm, box: p.label, caption: cap, titanCaption: sl.t, appraizType: sl.a, appraizSection: sl.s, taken: new Date(p.ts).toISOString()}); }
   const json = {app: 'AppraisALL', version: 1, id: cur.id, status: cur.status, created: cur.created, updated: cur.updated, form: {name: F(d), uad: is36(d) ? '3.6' : '2.6', exteriorOnly: extOnly(d), sections: formFields(d).map(b => ({section: b.section, fields: b.rows.filter(r => !r.head).map(r => ({label: r.label, path: r.path, value: r.value}))}))}, roomsByLevel: roomsByLevel(cur), titan: {fields: titanOps(cur), note: 'For the AppraisALL Fill button in Titan (1004 / 2055 UAD field names)'}, answers: d, areas: cur.areas.map(a => ({...a, sf: Math.round(areaSf(a))})), gla: {aboveGrade: t.above, basement: t.bsmt, other: Object.fromEntries(Object.entries(t.other).map(([k, v]) => [k, Math.round(v)]))}, sketch: cur.sketch && cur.sketch.shapes.length ? {units: 'feet', standard: 'ANSI Z765-2021', buildings: cur.sketch.blds, doorsAndWindows: cur.sketch.doors, symbolsAndStairs: cur.sketch.items, measuredTo: skMeas() + ' walls', axes: 'x to the right, y down; walls walked in order from start', labels: cur.sketch.labels || [], ansiCheck: skAnsi().map(([c, tx]) => ({status: c, text: tx})), shapes: cur.sketch.shapes.map(sh => ({id: sh.id, building: bldOf(cur.sketch, sh.bld).name, name: skName(sh), kind: sh.kind, level: SKLV[sh.level], category: skCat(sh), ceiling: sh.ceil || 'ok', sqftOver7ft: sh.over7 || null, sqftUnder5ft: sh.under5 || null, connected: sh.conn !== false, closed: !!sh.closed, sf: Math.round(skArea(sh)), netSf: Math.round(skNet(sh)), cutOuts: skCutsOf(sh).map(x => x.id), calculations: skCalc(sh).map(q => q.txt), wallsMissBy: r2(skGap(sh)), start: sh.start, walls: sh.walls, points: skPts(sh).map(q => [r2(q[0]), r2(q[1])])}))} : null, photos: meta, missing: missing(cur).map(x => x.label)};
   if (cur.sketch) for (const b of sk().blds) for (const lv of Object.keys(SKLV)) { const x = skExport(lv, b.id); if (!x) continue; files.push({name: 'sketch-' + x.name + '.svg', data: enc.encode(x.svg)}); const png = await svgPng(x.svg, x.W, x.H); if (png) files.push({name: 'sketch-' + x.name + '.png', data: png}); }
   files.unshift({name: 'summary.txt', data: enc.encode(summary())}, {name: 'inspection.json', data: enc.encode(JSON.stringify(json, null, 2))});

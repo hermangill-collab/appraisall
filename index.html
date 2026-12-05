@@ -769,7 +769,7 @@ function leaves(s, d) {
     if (f.t === 'head') return out.push({head: lbl(f, d)});
     if (f.t === 'info') return;
     if (f.t === 'group') { const n = f.count(d), arr = getP(d, k) || []; for (let i = 0; i < n; i++) { const tt = f.title(i, d); out.push({head: tt}); for (const c of f.fields) visit(c, k + '.' + i + '.', tt + ': ', arr[i] || {}); } return; }
-    if (f.t === 'mc') { out.push({k: k + '.m', label: L, req: isReq(f, d, it)}); if (f.cond) out.push({k: k + '.c', label: L + ' – ' + (f.condLabel || 'condition'), req: isReq(f, d, it)}); return; }
+    if (f.t === 'mc') { const r = isReq(f, d, it), m = getP(d, k + '.m'); out.push({k: k + '.m', label: L, req: r}); if (f.cond) for (const x of (Array.isArray(m) ? m : m ? [m] : [])) if (!/^None/.test(x)) out.push({k: k + '.e.' + x + '.c', label: L + ': ' + x + ' – ' + (f.condLabel || 'condition'), req: r}); return; }
     if (f.t === 'each') {
       out.push({k: k + '.m', label: L, req: isReq(f, d, it)});
       for (const o of getP(d, k + '.m') || []) { if (/^None/.test(o)) continue; for (const s2 of f.sub) if (!s2.only || s2.only.includes(o)) out.push({k: k + '.e.' + o + '.' + s2.k, label: L + ': ' + o + ' – ' + s2.label, req: !!s2.req}); }
@@ -1573,7 +1573,8 @@ const chipRow = (k, t, opts, v) => `<div class="chips${opts.length > 8 ? ' dense
 function field(f, d, miss) {
   const v = getP(d, f.k), m = miss.has(f.k) || miss.has(f.k + '.m') || miss.has(f.k + '.c'), cls = 'f' + (m ? ' miss' : '') + (f.sm ? ' fsm' : ''), lab = `<div class="lab ${f.req ? 'req' : ''}">${esc(lbl(f, d))}</div>`;
   if (f.t === 'chips' || f.t === 'multi') return `<div class="${cls}">${lab}${chipRow(f.k, f.t, optsOf(f, d) || [], v)}</div>`;
-  if (f.t === 'mc') { const o = v || {}; return `<div class="${cls} mc">${lab}${chipRow(f.k + '.m', f.one ? 'chips' : 'multi', optsOf(f, d), o.m)}${f.cond ? `<div class="sub">${esc(f.condLabel || 'Condition')}</div>${chipRow(f.k + '.c', 'chips', f.cond, o.c)}` : ''}</div>`; }
+  /* materials with a condition for each one picked: Stucco – Good, Wood – Fair */
+  if (f.t === 'mc') { const o = v || {}, sel = (Array.isArray(o.m) ? o.m : o.m ? [o.m] : []).filter(x => !/^None/.test(x)); return `<div class="${cls} mc">${lab}${chipRow(f.k + '.m', f.one ? 'chips' : 'multi', optsOf(f, d), o.m)}${f.cond ? sel.map(x => `<div class="each"><b>${esc(x)}</b>${field({t: 'chips', k: f.k + '.e.' + x + '.c', label: f.condLabel || 'Condition', opts: f.cond, sm: 1, req: f.req}, d, miss)}</div>`).join('') : ''}</div>`; }
   if (f.t === 'each') {
     const sel = (v && v.m) || [];
     return `<div class="${cls}">${lab}${chipRow(f.k + '.m', 'multi', optsOf(f, d), sel)}${sel.filter(o => !/^None/.test(o)).map(o => { const subs = f.sub.filter(x => !x.only || x.only.includes(o)); return subs.length ? `<div class="each"><b>${esc(o)}</b>${subs.map(x => field({...x, t: x.t || 'chips', k: f.k + '.e.' + o + '.' + x.k, sm: 1}, d, miss)).join('')}</div>` : ''; }).join('')}</div>`;

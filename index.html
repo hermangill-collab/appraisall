@@ -169,7 +169,7 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 .skx .sk-top{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
 .skx .sk-top .sp{flex:1}
 .skx select.skp,.skx .tb{min-height:42px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-weight:700;padding:0 10px;color:var(--ink)}
-.skx select.skp{max-width:36%;flex:1 1 auto}.skx .tb[aria-label]{font-size:20px;min-width:44px}
+.skx select.skp{max-width:36%;flex:1 1 auto}.skx .tb.ur{font-size:15px;padding:0 8px}.skx [data-skx=undo]:disabled,.skx [data-skx=redo]:disabled{opacity:.35}
 .skx .tb.pri{background:var(--em);color:var(--on-em);border-color:var(--em)}
 .sk-main{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .sk-rail{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
@@ -584,7 +584,7 @@ function skKeypad() {
   const k = (v, l, s, cls) => `<button data-skp="${v}" class="${cls || ''}">${l}${s ? `<i>${s}</i>` : ''}</button>`, dk = d => `<button data-skd="${d}" aria-pressed="${d === skPDir}">${ARROW[d]}<i>${DNAME[d]}</i></button>`;
   return `<div class="sk-disp" id="skDisp"></div><div class="kp2"><div class="kp">${['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.'].map(n => k(n, n)).join('')}${k('bs', '⌫')}${k("'", "'", 'FT')}${k('"', '"', 'IN')}${k('×', '×', 'BY')}</div>
   <div class="kp dir">${dk('UL')}${dk('U')}${dk('UR')}${dk('L')}<button data-skx="enter" class="ent">⏎<i>ENTER</i></button>${dk('R')}${dk('DL')}${dk('D')}${dk('DR')}</div></div>
-  <div class="kp ex">${k('∠', '∠', 'ANGLE')}${k('↱', '↱', 'TURN')}${k('↰', '↰', 'LEFT')}<button data-skx="bay">Bay<i>BAY</i></button><button data-skx="oct">⯃<i>OCT</i></button><button data-skx="circle">◯<i>CIRCLE</i></button><button data-skx="move" class="wide mv" aria-pressed="${skMoveOn}">✥ Move${skMoveOn ? ' is on: arrows jump to the next corner' : ' to the next point'}</button><button data-skx="close" class="pri wide">Close shape</button><button data-skx="cancel" class="wide">Cancel</button></div>`;
+  <div class="kp ex">${k('∠', '∠', 'ANGLE')}${k('↱', '↱', 'TURN')}${k('↰', '↰', 'LEFT')}<button data-skx="bay">Bay<i>BAY</i></button><button data-skx="oct">⯃<i>OCT</i></button><button data-skx="circle">◯<i>CIRCLE</i></button><button data-skx="move" class="wide mv" aria-pressed="${skMoveOn}">✥ Move${skMoveOn ? ' is on: arrows jump to the next corner' : ' to the next point'}</button><button data-skx="undo" class="ur">↶<i>UNDO</i></button><button data-skx="cancel">✕<i>CANCEL</i></button><button data-skx="redo" class="ur">↷<i>REDO</i></button><button data-skx="close" class="pri wide">Close shape</button></div>`;
 }
 function skTotals() {
   const S = sk(), t = glaTotals(cur), rows = [];
@@ -642,6 +642,8 @@ function skUI() {
   for (const b of box.querySelectorAll('[data-sktool]')) b.setAttribute('aria-pressed', b.dataset.sktool === skTool);
   $('#skHint').textContent = HINTS[skTool];
   if (!typing) { $('#skSide').innerHTML = skSidePanel() + skTotals() + skAnsiCard(); if (skTool === 'draw') skDisp(); }
+  for (const b of box.querySelectorAll('[data-skx=undo]')) b.disabled = !skUndo.length;
+  for (const b of box.querySelectorAll('[data-skx=redo]')) b.disabled = !skRedo.length;
   const sh = $('#skSheetBox'); sh.innerHTML = skSheet ? skSheetHTML() : '';
 }
 function skNew(kind) {
@@ -766,7 +768,7 @@ function skPan(can) { /* one finger drags, two fingers pinch; a tap picks a wall
 }
 function sketchView() {
   const ic = t => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${TICON[t]}"/></svg>`;
-  return `<div id="skBox" class="skx"><div class="sk-top"><select id="skBldSel" class="skp" aria-label="Building"></select><select id="skFloorSel" class="skp" aria-label="Floor"></select><button class="tb" data-skx="add">+ Add</button><span class="sp"></span><button class="tb" data-skx="undo" aria-label="Undo">↶</button><button class="tb" data-skx="redo" aria-label="Redo">↷</button></div>
+  return `<div id="skBox" class="skx"><div class="sk-top"><select id="skBldSel" class="skp" aria-label="Building"></select><select id="skFloorSel" class="skp" aria-label="Floor"></select><button class="tb" data-skx="add">+ Add</button><span class="sp"></span><button class="tb ur" data-skx="undo">↶ Undo</button><button class="tb ur" data-skx="redo">↷ Redo</button></div>
   <div class="sk-main"><div class="sk-rail">${TOOLS.map(([t, l]) => `<button data-sktool="${t}" aria-pressed="false">${ic(t)}<span>${l}</span></button>`).join('')}</div>
   <div class="sk-stage"><div class="sk-hint" id="skHint"></div><div class="sk-zoom"><button data-skx="zout" aria-label="Zoom out">−</button><span id="skZ">100%</span><button data-skx="zin" aria-label="Zoom in">+</button><button data-skx="fit">Fit</button></div><div class="sk-can" id="skCan"></div></div>
   <div class="sk-side" id="skSide"></div></div><div id="skSheetBox"></div></div>`;

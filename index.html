@@ -229,6 +229,11 @@ body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
   .skx .sk-can{height:calc(100dvh - var(--hh,64px) - 90px);min-height:340px}
 }
 </style>
+<style>
+.lirow{display:flex;gap:8px;align-items:stretch;margin-bottom:10px}.lirow .li{margin:0;flex:1}
+.lidel{min-width:56px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:#b0103a;font-weight:800;font-size:14px;touch-action:manipulation}
+.lidel svg{width:22px;height:22px}.lidel.sure{background:#b0103a;color:#fff;border-color:#b0103a}
+</style>
 <footer id="foot" hidden><button id="prev">Back</button><button id="next">Next</button></footer>
 <div class="toast" id="toast" hidden></div>
 
@@ -853,10 +858,15 @@ async function showList() {
   $('#home').hidden = true; $('#tabs').hidden = true; $('#foot').hidden = true;
   $('#hsub').textContent = ''; $('#brand').hidden = false;
   $('#view').innerHTML = `<button class="big" id="new">+ New inspection</button>` +
-    (list.length ? list.map(c => `<button class="li" data-id="${esc(c.id)}"><div><b>${esc(c.d.address || 'No address yet')}</b><small>${esc([c.d.city, c.d.inspDate, c.d.form].filter(Boolean).join(' · '))}</small></div><span class="pill ${c.status === 'Complete' ? 'done' : ''}">${esc(c.status)}</span></button>`).join('')
+    (list.length ? list.map(c => `<div class="lirow"><button class="li" data-id="${esc(c.id)}"><div><b>${esc(c.d.address || 'No address yet')}</b><small>${esc([c.d.city, c.d.inspDate, c.d.form].filter(Boolean).join(' · '))}</small></div><span class="pill ${c.status === 'Complete' ? 'done' : ''}">${esc(c.status)}</span></button><button class="lidel" data-del="${esc(c.id)}" aria-label="Delete ${esc(c.d.address || 'inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join('')
       : `<div class="empty">No inspections yet. Everything you enter stays on this phone, even with no signal, until you send it.</div>`);
   $('#new').onclick = async () => { cur = blank(); await tx('insp', 'readwrite', s => s.put(cur)); openInsp(cur.id); };
   for (const b of document.querySelectorAll('.li')) b.onclick = () => openInsp(b.dataset.id);
+  for (const b of document.querySelectorAll('.lidel')) b.onclick = async () => {
+    if (b.dataset.sure !== '1') { for (const o of document.querySelectorAll('.lidel.sure')) { o.dataset.sure = ''; o.classList.remove('sure'); o.innerHTML = b.innerHTML; } b.dataset.sure = '1'; b.classList.add('sure'); b.dataset.icon = b.innerHTML; b.textContent = 'Delete?'; clearTimeout(b.t); b.t = setTimeout(() => { b.dataset.sure = ''; b.classList.remove('sure'); b.innerHTML = b.dataset.icon; }, 4000); return; }
+    const id = b.dataset.del; for (const ph of await photosOf(id)) await tx('photos', 'readwrite', st => st.delete(ph.id));
+    await tx('insp', 'readwrite', st => st.delete(id)); toast('Inspection deleted'); showList();
+  };
 }
 async function openInsp(id) {
   cur = cur && cur.id === id ? cur : list.find(c => c.id === id) || cur;

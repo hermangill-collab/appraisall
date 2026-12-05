@@ -26,7 +26,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <style>
 header{position:sticky;top:0;z-index:5;background:var(--em);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
 .hrow{display:flex;align-items:center;gap:10px}
-.brand{font-weight:800;font-size:22px;letter-spacing:-.01em}
+.brand{font-weight:800;font-size:22px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}.bmark{width:34px;height:34px;border-radius:9px;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
 .hsub{font-size:14px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
 .save{font-size:13px;background:rgba(255,255,255,.18);border-radius:99px;padding:3px 10px;white-space:nowrap}
 .ib{background:rgba(255,255,255,.2);border:0;color:#fff;border-radius:12px;min-width:44px;height:40px;font-weight:700;padding:0 12px}
@@ -56,7 +56,7 @@ textarea{min-height:140px;resize:vertical}
 <header>
   <div class="hrow">
     <button class="ib" id="home" aria-label="All inspections" hidden>&#8249;</button>
-    <div class="brand" id="brand">AppraisALL</div>
+    <div class="brand" id="brand"><img src="icon-192.png" alt="" class="bmark">AppraisALL</div>
     <div class="hsub" id="hsub"></div>
     <div class="save" id="save">Saved on phone</div>
   </div>
@@ -130,6 +130,30 @@ footer #next{background:var(--em);border-color:var(--em);color:#fff;flex:2}
 .chk .tip{color:var(--mut)}
 .sk-act button{min-height:52px;font-size:16px}
 .sk-act button.pri{background:var(--em);border-color:var(--em);color:#fff}
+</style>
+<style>
+/* iPhone Duo and iPad: folded = phone layout; unfolded upright = roomier single column with every section tab showing;
+   unfolded sideways or iPad = section list down the side and the sketch keypad beside the drawing. Switches live as the phone opens or closes. */
+@media (min-width:600px) and (min-height:560px){
+  body{font-size:18px}
+  .tabs{flex-wrap:wrap;overflow:visible}
+  main{max-width:900px;padding:20px 24px}
+  .ph{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+  .sk-can{height:min(48vh,640px)}
+  .sk-pad .k button{min-height:56px}
+}
+@media (min-width:860px) and (min-height:560px){
+  .tabs{position:fixed;left:0;top:var(--hh,64px);bottom:0;width:160px;flex-direction:column;flex-wrap:nowrap;overflow-y:auto;margin:0;padding:12px 10px calc(20px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));background:var(--em);gap:6px;scroll-snap-type:none}
+  .tab{text-align:left;border-radius:12px;padding:12px 14px;font-size:16px}
+  body:has(#tabs:not([hidden])) main{margin-left:160px;max-width:1200px}
+  body:has(#tabs:not([hidden])) footer{left:160px}
+  #skBox{display:grid;grid-template-columns:minmax(0,1fr) clamp(280px,30vw,340px);column-gap:16px;align-items:start}
+  #skBox>*{grid-column:1/-1;min-width:0}
+  #skBox>.sk-can{grid-column:1;grid-row:4/span 5;position:sticky;top:calc(var(--hh,64px) + 8px);height:calc(100dvh - var(--hh,64px) - 120px);min-height:300px;margin:0}
+  #skAnsi select{max-width:100%}
+  #skBox>.sk-disp,#skBox>.sk-pad,#skBox>.sk-act,#skBox>#skAnsi,#skBox>.note{grid-column:2}
+  #skBox>.sk-disp{margin-top:0}
+}
 </style>
 <footer id="foot" hidden><button id="prev">Back</button><button id="next">Next</button></footer>
 <div class="toast" id="toast" hidden></div>
@@ -611,7 +635,7 @@ function render() {
   } else if (s.custom === 'gla') h += glaView();
   else if (s.custom === 'photos') h += photoView(miss);
   else if (s.custom === 'finish') h += finishView();
-  $('#view').innerHTML = h;
+  $('#view').innerHTML = h; setHH();
   $('#prev').disabled = sec === 0; $('#next').textContent = sec === SECTIONS.length - 1 ? 'Done' : 'Next';
   bind(); window.scrollTo(0, 0);
 }
@@ -752,7 +776,10 @@ $('#prev').onclick = () => { if (sec > 0) { sec--; render(); } };
 $('#next').onclick = () => { if (sec < SECTIONS.length - 1) { sec++; render(); } else showList(); };
 openDB().then(d => { idb = d; showList(); }).catch(() => { $('#view').innerHTML = '<div class="empty">This browser blocked on-phone storage. Open AppraisALL from your home screen in Safari.</div>'; });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-addEventListener('resize', () => { if ($('#skCan')) skDraw(); });
+const setHH = () => { const h = document.querySelector('header'); if (h) document.documentElement.style.setProperty('--hh', h.offsetHeight + 'px'); };
+let rzT; addEventListener('resize', () => { setHH(); clearTimeout(rzT); rzT = setTimeout(() => { setHH(); if ($('#skCan')) skDraw(); }, 120); if ($('#skCan')) skDraw(); });
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { if ($('#skCan')) skDraw(); });
+setHH();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>

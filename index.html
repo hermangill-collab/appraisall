@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AppraisALL">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#008c5a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>AppraisALL</title>
+<style>
+/* VOICE: field tool, calm and fast. IDEA: a pharmacy-style label: big clear blocks, one task per screen.
+   PICTURE: the inspection itself. COLOUR: emerald, black, white, pale pink for missing items. TYPE: system UI. LAYOUT: one column, thumb-reach buttons. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0f0d,#eaf4ef);--mut:light-dark(#5b6661,#9fb3a9);--em:#008c5a;--em2:light-dark(#e3f5ec,#0b2a1d);--line:light-dark(#dfe5e2,#1d3a2d);--pink:light-dark(#ffd6e0,#4a1f2a);--card:light-dark(#f6f8f7,#0a2016)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;z-index:5;background:var(--em);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+.hrow{display:flex;align-items:center;gap:10px}
+.brand{font-weight:800;font-size:22px;letter-spacing:-.01em}
+.hsub{font-size:14px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.save{font-size:13px;background:rgba(255,255,255,.18);border-radius:99px;padding:3px 10px;white-space:nowrap}
+.ib{background:rgba(255,255,255,.2);border:0;color:#fff;border-radius:12px;min-width:44px;height:40px;font-weight:700;padding:0 12px}
+.tabs{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;margin:10px -14px 0;padding:0 14px 2px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;scroll-snap-align:start;border:0;border-radius:99px;padding:8px 14px;background:rgba(255,255,255,.16);color:#fff;font-weight:600;font-size:15px;position:relative}
+.tab[aria-current=true]{background:#fff;color:var(--em)}
+.tab .dot{position:absolute;top:4px;right:6px;width:7px;height:7px;border-radius:50%;background:#ff9db4}
+main{padding:16px 14px;max-width:760px;margin:0 auto}
+h2{font-size:28px;line-height:1.1;margin:4px 0 14px}
+.f{margin:0 0 18px}
+.lab{font-weight:700;margin-bottom:8px;display:flex;gap:6px;align-items:center}
+.req::after{content:"required";font-size:12px;font-weight:600;color:var(--mut);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:0 7px}
+.miss .lab::after{content:"missing";font-size:12px;font-weight:700;color:light-dark(#8a1535,#ffb3c6);background:var(--pink);border-radius:99px;padding:0 7px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--line);background:var(--bg);border-radius:14px;min-height:48px;padding:8px 14px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--em);border-color:var(--em);color:#fff}
+.inp,textarea{width:100%;font-size:17px;min-height:50px;border:2px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--bg)}
+textarea{min-height:140px;resize:vertical}
+.inp:focus,textarea:focus,.chip:focus-visible,button:focus-visible{outline:3px solid #7fd4b0;outline-offset:1px}
+.step{display:flex;align-items:center;gap:10px}
+.step button{width:56px;height:52px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-size:26px;font-weight:700}
+.step output{min-width:56px;text-align:center;font-size:28px;font-weight:800}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px 16px}
+.note{color:var(--mut);font-size:14px;margin:-6px 0 14px}
+</style>
+<header>
+  <div class="hrow">
+    <button class="ib" id="home" aria-label="All inspections" hidden>&#8249;</button>
+    <div class="brand" id="brand">AppraisALL</div>
+    <div class="hsub" id="hsub"></div>
+    <div class="save" id="save">Saved on phone</div>
+  </div>
+  <nav class="tabs" id="tabs" hidden></nav>
+</header>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.li{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:18px;padding:14px;margin-bottom:10px}
+.li b{display:block;font-size:18px}.li small{color:var(--mut)}
+.pill{margin-left:auto;font-size:13px;font-weight:700;border-radius:99px;padding:3px 10px;background:var(--em2);color:var(--em);white-space:nowrap}
+.pill.done{background:var(--em);color:#fff}
+.big{display:block;width:100%;min-height:56px;border:0;border-radius:16px;background:var(--em);color:#fff;font-weight:800;font-size:18px;margin:6px 0 14px}
+.ghost{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+.area{display:grid;grid-template-columns:1fr 86px;gap:8px;border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:10px;background:var(--card)}
+.area .dims{grid-column:1/-1;display:grid;grid-template-columns:1fr auto 1fr auto 72px;gap:6px;align-items:center}
+.area .x{text-align:center;color:var(--mut);font-weight:700}
+.sf{font-weight:800;text-align:right}
+.tot{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 16px}
+.tot div{flex:1 1 140px;background:var(--em);color:#fff;border-radius:16px;padding:12px 14px}
+.tot div.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.tot b{display:block;font-size:30px;line-height:1.1}
+</style>
+<main id="view"><div class="empty">Loading…</div></main>
+
+<style>
+.ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.shot{position:relative;border:2px dashed var(--line);border-radius:16px;min-height:120px;padding:10px;background:var(--card);display:flex;flex-direction:column;gap:6px}
+.shot.has{border-style:solid;border-color:var(--em)}
+.shot.miss{border-color:#e98aa3;background:var(--pink)}
+.shot b{font-size:15px}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap}
+.thumbs span{position:relative}
+.thumbs img{width:56px;height:56px;object-fit:cover;border-radius:10px;display:block}
+.thumbs button{position:absolute;top:-6px;right:-6px;width:24px;height:24px;border-radius:50%;border:0;background:#111;color:#fff;font-size:14px;line-height:24px;padding:0}
+.shot label{margin-top:auto;text-align:center;border-radius:12px;background:var(--em);color:#fff;font-weight:700;padding:10px;cursor:pointer}
+.shot input{position:absolute;width:1px;height:1px;opacity:0}
+.chk li{margin:4px 0}.chk .ok{color:var(--em)}.chk .no{color:light-dark(#8a1535,#ffb3c6)}
+footer{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);z-index:5}
+footer button{flex:1;min-height:56px;border-radius:16px;border:2px solid var(--line);background:var(--card);font-weight:800;font-size:18px}
+footer #next{background:var(--em);border-color:var(--em);color:#fff;flex:2}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111;color:#fff;border-radius:12px;padding:10px 16px;font-weight:600;z-index:9;max-width:92vw}
+</style>
+<footer id="foot" hidden><button id="prev">Back</button><button id="next">Next</button></footer>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const UPD = ['Not updated', 'Updated <1 yr ago', 'Updated 1-5 yrs ago', 'Updated 6-10 yrs ago', 'Updated 11-15 yrs ago', 'Remodeled'];
+
+/* ---------- sections: what you walk through ---------- */
+const SECTIONS = [
+ {id:'job', name:'Job', fields:[
+  {k:'address', t:'text', label:'Subject address', req:1, ph:'123 Main St'},
+  {k:'city', t:'text', label:'City, ZIP', ph:'Oakland 94610'},
+  {k:'inspDate', t:'date', label:'Inspection date', req:1},
+  {k:'form', t:'chips', label:'Form', opts:['UAD 3.6','1004','1073','1025','2055','2090','1007']},
+  {k:'software', t:'chips', label:'Finish in', opts:['Titan','apprAIz']},
+  {k:'purpose', t:'chips', label:'Assignment', opts:['Purchase','Refinance','Other']},
+  {k:'loan', t:'chips', label:'Loan', opts:['Conventional','FHA','VA','Other']}]},
+ {id:'occ', name:'Occupancy', fields:[
+  {k:'occupancy', t:'chips', label:'Occupancy', opts:['Owner','Tenant','Vacant'], req:1},
+  {k:'utilities', t:'chips', label:'Utilities on', opts:['Yes','No'], when:d => d.occupancy === 'Vacant', req:1},
+  {k:'present', t:'text', label:'Who was present', ph:'Owner, agent, tenant…'},
+  {k:'units', t:'step', label:'Units (your count)', min:1}]},
+ {id:'rooms', name:'Rooms', fields:[
+  {k:'levels', t:'step', label:'Levels above grade', min:1},
+  {k:'rooms', t:'step', label:'Total rooms', req:1},
+  {k:'beds', t:'step', label:'Bedrooms', req:1},
+  {k:'fullBaths', t:'step', label:'Full baths', req:1},
+  {k:'halfBaths', t:'step', label:'Half baths'},
+  {k:'basement', t:'chips', label:'Basement', opts:['None','Partial','Full']},
+  {k:'bsmtFinish', t:'chips', label:'Basement finish', opts:['Unfinished','Partly finished','Finished'], when:d => d.basement && d.basement !== 'None'}]},
+ {id:'gla', name:'GLA', custom:'gla'},
+ {id:'safety', name:'Safety', fields:[
+  {k:'smoke', t:'chips', label:'Smoke detectors', opts:['Yes','No'], req:1},
+  {k:'co', t:'chips', label:'CO detectors', opts:['Yes','No'], req:1},
+  {k:'wh', t:'chips', label:'Water heater', opts:['Strapped','Not strapped','Tankless','Not seen'], req:1},
+  {k:'whLoc', t:'chips', label:'Water heater location', opts:['Garage','Closet','Basement','Attic','Exterior']},
+  {k:'attic', t:'chips', label:'Attic', opts:['Scuttle','Drop stair','Finished','None']},
+  {k:'heat', t:'chips', label:'Heating', opts:['FAU','Wall','Baseboard','Radiant','Heat pump','None']},
+  {k:'cool', t:'chips', label:'Cooling', opts:['Central','Mini-split','Window','None']},
+  {k:'fireplaces', t:'step', label:'Fireplaces'}]},
+ {id:'ext', name:'Exterior', fields:[
+  {k:'garage', t:'chips', label:'Garage', opts:['Attached','Built-in','Detached','None']},
+  {k:'garageCars', t:'step', label:'Garage spaces', when:d => d.garage && d.garage !== 'None'},
+  {k:'carport', t:'step', label:'Carport spaces'},
+  {k:'driveway', t:'step', label:'Driveway spaces'},
+  {k:'outdoor', t:'multi', label:'Porch / patio / deck', opts:['Porch','Patio','Deck','Balcony']},
+  {k:'extras', t:'multi', label:'Extras', opts:['Pool','Spa','Solar owned','Solar leased','ADU','Fence','View']},
+  {k:'exterior', t:'chips', label:'Exterior walls', opts:['Stucco','Wood','Vinyl','Fiber cement','Brick']},
+  {k:'roof', t:'chips', label:'Roof', opts:['Comp shingle','Tile','Metal','Flat','Wood shake']}]},
+ {id:'cond', name:'Condition', fields:[
+  {k:'kitchen', t:'chips', label:'Kitchen', opts:UPD, req:1},
+  {k:'bathUpd', t:'chips', label:'Bathrooms', opts:UPD, req:1},
+  {k:'condition', t:'chips', label:'Condition', opts:['C1','C2','C3','C4','C5','C6'], req:1},
+  {k:'quality', t:'chips', label:'Quality', opts:['Q1','Q2','Q3','Q4','Q5','Q6'], req:1},
+  {k:'repairs', t:'area', label:'Repairs / deficiencies', ph:'None observed'}]},
+ {id:'photos', name:'Photos', custom:'photos'},
+ {id:'notes', name:'Notes', fields:[
+  {k:'notes', t:'area', label:'Notes', ph:'Tap the mic on your keyboard to dictate'}]},
+ {id:'finish', name:'Finish', custom:'finish'}
+];
+const SHOTS = d => {
+  const s = ['Front', 'Rear', 'Street', 'Kitchen', 'Living room'];
+  const fb = Math.max(1, d.fullBaths || 1) + (d.halfBaths || 0);
+  for (let i = 1; i <= fb; i++) s.push('Bath ' + i);
+  for (let i = 1; i <= Math.max(1, d.beds || 1); i++) s.push('Bedroom ' + i);
+  s.push('Smoke detector', 'CO detector', 'Water heater');
+  return s;
+};
+const REQ_SHOTS = ['Front', 'Rear', 'Street', 'Kitchen', 'Bath 1', 'Smoke detector', 'CO detector', 'Water heater'];
+const OPTIONAL_SHOTS = ['Garage', 'Attic', 'Damage', 'Other'];
+
+/* ---------- storage on the phone (IndexedDB) ---------- */
+let idb;
+const openDB = () => new Promise((res, rej) => {
+  const r = indexedDB.open('appraisall', 1);
+  r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('insp', {keyPath: 'id'}); const p = d.createObjectStore('photos', {keyPath: 'id'}); p.createIndex('insp', 'inspId'); };
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+});
+const tx = (store, mode, fn) => new Promise((res, rej) => { const t = idb.transaction(store, mode); const out = fn(t.objectStore(store)); t.oncomplete = () => res(out && out.result !== undefined ? out.result : out); t.onerror = () => rej(t.error); });
+const all = (store) => new Promise((res, rej) => { const r = idb.transaction(store).objectStore(store).getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const photosOf = id => new Promise((res, rej) => { const r = idb.transaction('photos').objectStore('photos').index('insp').getAll(id); r.onsuccess = () => res(r.result.sort((a, b) => a.ts - b.ts)); r.onerror = () => rej(r.error); });
+
+let list = [], cur = null, sec = 0, pics = [], urls = [];
+function blank() {
+  return {id: 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), created: Date.now(), updated: Date.now(), status: 'In progress',
+    d: {inspDate: today(), form: 'UAD 3.6', software: 'Titan', levels: 1, units: 1, attic: 'Scuttle', outdoor: ['Porch']}, areas: []};
+}
+let saveT;
+function save() {
+  cur.updated = Date.now();
+  $('#save').textContent = 'Saving…';
+  clearTimeout(saveT);
+  saveT = setTimeout(async () => { try { await tx('insp', 'readwrite', s => s.put(cur)); $('#save').textContent = 'Saved on phone'; } catch (e) { $('#save').textContent = 'Not saved!'; } }, 250);
+}
+function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2600); }
+
+/* ---------- GLA ---------- */
+const areaSf = a => { const v = (parseFloat(a.l) || 0) * (parseFloat(a.w) || 0) * (a.shape === 'Triangle' ? 0.5 : 1); return a.sub ? -v : v; };
+function glaTotals(c) {
+  const by = {}; let above = 0, bsmt = 0;
+  for (const a of c.areas) { const v = areaSf(a); by[a.level] = (by[a.level] || 0) + v; if (a.level === 'Basement') bsmt += v; else if (a.level !== 'Not GLA') above += v; }
+  return {by, above: Math.round(above), bsmt: Math.round(bsmt)};
+}
+
+/* ---------- completeness ---------- */
+function missing(c) {
+  const d = c.d, out = [];
+  for (const s of SECTIONS) for (const f of (s.fields || [])) {
+    if (!f.req || (f.when && !f.when(d))) continue;
+    const v = d[f.k];
+    if (v === undefined || v === '' || v === null || (Array.isArray(v) && !v.length)) out.push({sec: s.id, k: f.k, label: f.label});
+  }
+  if (glaTotals(c).above <= 0) out.push({sec: 'gla', k: 'gla', label: 'GLA measurements'});
+  const have = new Set(pics.map(p => p.label));
+  for (const s of REQ_SHOTS) if (!have.has(s)) out.push({sec: 'photos', k: 'ph:' + s, label: 'Photo: ' + s});
+  return out;
+}
+
+/* ---------- views ---------- */
+async function showList() {
+  cur = null; location.hash = '';
+  list = (await all('insp')).sort((a, b) => b.updated - a.updated);
+  $('#home').hidden = true; $('#tabs').hidden = true; $('#foot').hidden = true;
+  $('#hsub').textContent = ''; $('#brand').hidden = false;
+  $('#view').innerHTML = `<button class="big" id="new">+ New inspection</button>` +
+    (list.length ? list.map(c => `<button class="li" data-id="${esc(c.id)}"><div><b>${esc(c.d.address || 'No address yet')}</b><small>${esc([c.d.city, c.d.inspDate, c.d.form].filter(Boolean).join(' · '))}</small></div><span class="pill ${c.status === 'Complete' ? 'done' : ''}">${esc(c.status)}</span></button>`).join('')
+      : `<div class="empty">No inspections yet. Everything you enter stays on this phone, even with no signal, until you send it.</div>`);
+  $('#new').onclick = async () => { cur = blank(); await tx('insp', 'readwrite', s => s.put(cur)); openInsp(cur.id); };
+  for (const b of document.querySelectorAll('.li')) b.onclick = () => openInsp(b.dataset.id);
+}
+async function openInsp(id) {
+  cur = cur && cur.id === id ? cur : list.find(c => c.id === id) || cur;
+  if (!cur) return showList();
+  pics = await photosOf(cur.id);
+  sec = 0; $('#home').hidden = false; $('#brand').hidden = true; $('#foot').hidden = false; $('#tabs').hidden = false;
+  render();
+}
+function renderTabs() {
+  const miss = new Set(missing(cur).map(m => m.sec));
+  $('#tabs').innerHTML = SECTIONS.map((s, i) => `<button class="tab" data-i="${i}" aria-current="${i === sec}">${esc(s.name)}${miss.has(s.id) ? '<span class="dot"></span>' : ''}</button>`).join('');
+  for (const b of document.querySelectorAll('.tab')) b.onclick = () => { sec = +b.dataset.i; render(); };
+  const a = document.querySelector('.tab[aria-current=true]'); if (a) a.scrollIntoView({inline: 'center', block: 'nearest'});
+}
+function field(f, d, miss) {
+  const v = d[f.k], cls = 'f' + (miss.has(f.k) ? ' miss' : ''), lab = `<div class="lab ${f.req ? 'req' : ''}">${esc(f.label)}</div>`;
+  if (f.t === 'chips' || f.t === 'multi') {
+    const on = o => f.t === 'multi' ? (v || []).includes(o) : v === o;
+    return `<div class="${cls}">${lab}<div class="chips">${f.opts.map(o => `<button class="chip" data-k="${f.k}" data-t="${f.t}" data-v="${esc(o)}" aria-pressed="${on(o)}">${esc(o)}</button>`).join('')}</div></div>`;
+  }
+  if (f.t === 'step') return `<div class="${cls}">${lab}<div class="step"><button data-step="${f.k}" data-d="-1" data-min="${f.min || 0}" aria-label="Less">−</button><output>${esc(v ?? 0)}</output><button data-step="${f.k}" data-d="1" data-min="${f.min || 0}" aria-label="More">+</button></div></div>`;
+  if (f.t === 'area') return `<div class="${cls}">${lab}<textarea data-k="${f.k}" placeholder="${esc(f.ph || '')}">${esc(v || '')}</textarea></div>`;
+  return `<div class="${cls}">${lab}<input class="inp" data-k="${f.k}" type="${f.t === 'date' ? 'date' : 'text'}" value="${esc(v || '')}" placeholder="${esc(f.ph || '')}" ${f.k === 'address' ? 'autocapitalize="words"' : ''}></div>`;
+}
+function render() {
+  const s = SECTIONS[sec], d = cur.d;
+  $('#hsub').textContent = d.address || 'New inspection';
+  renderTabs();
+  const miss = new Set(missing(cur).map(m => m.k));
+  let h = `<h2>${esc(s.name)}</h2>`;
+  if (s.fields) {
+    const steps = s.fields.filter(f => f.t === 'step' && (!f.when || f.when(d)));
+    h += s.fields.filter(f => f.t !== 'step' && (!f.when || f.when(d))).map(f => field(f, d, miss)).join('');
+    if (steps.length) h += `<div class="grid2">${steps.map(f => field(f, d, miss)).join('')}</div>`;
+  } else if (s.custom === 'gla') h += glaView();
+  else if (s.custom === 'photos') h += photoView(miss);
+  else if (s.custom === 'finish') h += finishView();
+  $('#view').innerHTML = h;
+  $('#prev').disabled = sec === 0; $('#next').textContent = sec === SECTIONS.length - 1 ? 'Done' : 'Next';
+  bind(); window.scrollTo(0, 0);
+}
+function glaView() {
+  const t = glaTotals(cur), lv = ['1st', '2nd', '3rd', 'Basement', 'Not GLA'];
+  return `<p class="note">Your measurements, room by room or by box. Tap "Subtract" for cut-outs.</p>
+  <div class="tot"><div><small>GLA above grade</small><b>${t.above.toLocaleString()} sf</b></div><div class="alt"><small>Basement</small><b>${t.bsmt.toLocaleString()} sf</b></div></div>` +
+  cur.areas.map((a, i) => `<div class="area">
+    <input class="inp" data-a="${i}" data-f="name" value="${esc(a.name)}" placeholder="Area name">
+    <div class="sf">${Math.round(areaSf(a)).toLocaleString()} sf</div>
+    <div class="chips" style="grid-column:1/-1">${lv.map(l => `<button class="chip" data-a="${i}" data-f="level" data-v="${l}" aria-pressed="${a.level === l}">${l}</button>`).join('')}</div>
+    <div class="dims"><input class="inp" data-a="${i}" data-f="l" inputmode="decimal" value="${esc(a.l)}" placeholder="Length"><span class="x">×</span><input class="inp" data-a="${i}" data-f="w" inputmode="decimal" value="${esc(a.w)}" placeholder="Width"><span class="x">ft</span>
+      <button class="chip" data-a="${i}" data-del="1" aria-label="Delete area">✕</button></div>
+    <div class="chips" style="grid-column:1/-1"><button class="chip" data-a="${i}" data-f="shape" data-v="${a.shape === 'Triangle' ? 'Box' : 'Triangle'}" aria-pressed="${a.shape === 'Triangle'}">Triangle</button><button class="chip" data-a="${i}" data-f="sub" data-v="${a.sub ? '' : '1'}" aria-pressed="${!!a.sub}">Subtract</button></div>
+  </div>`).join('') + `<button class="big ghost" id="addArea">+ Add area</button>`;
+}
+function photoView(miss) {
+  const all = [...SHOTS(cur.d), ...OPTIONAL_SHOTS];
+  return `<p class="note">Tap a box to take the photo. Required shots show pink until taken.</p><div class="ph">` + all.map(lbl => {
+    const mine = pics.filter(p => p.label === lbl);
+    const m = miss.has('ph:' + lbl);
+    return `<div class="shot ${mine.length ? 'has' : ''} ${m ? 'miss' : ''}"><b>${esc(lbl)}</b><div class="thumbs">${mine.map(p => `<span><img alt="" src="${thumb(p)}"><button data-delp="${esc(p.id)}" aria-label="Delete photo">✕</button></span>`).join('')}</div>
+      <label>${mine.length ? '+ Another' : 'Take photo'}<input type="file" accept="image/*" capture="environment" data-shot="${esc(lbl)}"></label></div>`;
+  }).join('') + `</div>`;
+}
+function thumb(p) { if (!p._u) { p._u = URL.createObjectURL(p.blob); urls.push(p._u); } return p._u; }
+function finishView() {
+  const m = missing(cur), t = glaTotals(cur);
+  return `<div class="card"><b>${m.length ? m.length + ' item' + (m.length > 1 ? 's' : '') + ' missing' : 'Everything required is filled in'}</b>
+    <ul class="chk">${m.length ? m.map(x => `<li class="no">${esc(x.label)}</li>`).join('') : '<li class="ok">Ready to send</li>'}</ul>
+    <small>GLA ${t.above.toLocaleString()} sf · ${pics.length} photos · ${esc(cur.d.form || '')} · finish in ${esc(cur.d.software || '')}</small></div>
+    <button class="big" id="send">Send to Claude</button>
+    <p class="note">Sends one file with your answers and photos. Save it to Google Drive or email it to yourself, then tell Claude: "AppraisALL inspection ready for ${esc(cur.d.address || 'this address')}".</p>
+    <button class="big ghost" id="copy">Copy summary</button>
+    <button class="big ghost" id="markDone">${cur.status === 'Complete' ? 'Reopen inspection' : 'Mark complete'}</button>
+    <button class="big ghost" id="del" style="color:#b0103a">Delete inspection</button>`;
+}
+function bind() {
+  const d = cur.d;
+  for (const b of document.querySelectorAll('.chip[data-k]')) b.onclick = () => {
+    const k = b.dataset.k, v = b.dataset.v;
+    if (b.dataset.t === 'multi') { const a = new Set(d[k] || []); a.has(v) ? a.delete(v) : a.add(v); d[k] = [...a]; } else d[k] = d[k] === v ? '' : v;
+    save(); const y = scrollY; render(); scrollTo(0, y);
+  };
+  for (const b of document.querySelectorAll('[data-step]')) b.onclick = () => {
+    const k = b.dataset.step; d[k] = Math.max(+b.dataset.min, (d[k] || 0) + +b.dataset.d); save(); const y = scrollY; render(); scrollTo(0, y);
+  };
+  for (const i of document.querySelectorAll('[data-k].inp, textarea[data-k]')) i.oninput = () => { d[i.dataset.k] = i.value; if (i.dataset.k === 'address') $('#hsub').textContent = i.value || 'New inspection'; save(); };
+  for (const i of document.querySelectorAll('input[data-a]')) i.oninput = () => { cur.areas[+i.dataset.a][i.dataset.f] = i.value; save(); const t = glaTotals(cur); const tb = document.querySelectorAll('.tot b'); tb[0].textContent = t.above.toLocaleString() + ' sf'; tb[1].textContent = t.bsmt.toLocaleString() + ' sf'; i.closest('.area').querySelector('.sf').textContent = Math.round(areaSf(cur.areas[+i.dataset.a])).toLocaleString() + ' sf'; };
+  for (const b of document.querySelectorAll('.chip[data-a]')) b.onclick = () => {
+    const a = cur.areas[+b.dataset.a];
+    if (b.dataset.del) cur.areas.splice(+b.dataset.a, 1); else a[b.dataset.f] = b.dataset.v;
+    save(); const y = scrollY; render(); scrollTo(0, y);
+  };
+  const add = $('#addArea'); if (add) add.onclick = () => { const last = cur.areas[cur.areas.length - 1]; cur.areas.push({name: '', level: last ? last.level : '1st', l: '', w: '', shape: 'Box', sub: ''}); save(); render(); const ins = document.querySelectorAll('.area input[data-f="l"]'); if (ins.length) ins[ins.length - 1].focus(); };
+  for (const i of document.querySelectorAll('input[data-shot]')) i.onchange = async () => { for (const f of i.files) await addPhoto(f, i.dataset.shot); render(); };
+  for (const b of document.querySelectorAll('[data-delp]')) b.onclick = async () => { await tx('photos', 'readwrite', s => s.delete(b.dataset.delp)); pics = pics.filter(p => p.id !== b.dataset.delp); render(); };
+  const s = $('#send'); if (s) s.onclick = sendPkg;
+  const c = $('#copy'); if (c) c.onclick = async () => { try { await navigator.clipboard.writeText(summary()); toast('Summary copied'); } catch (e) { toast('Copy not allowed here'); } };
+  const md = $('#markDone'); if (md) md.onclick = () => { cur.status = cur.status === 'Complete' ? 'In progress' : 'Complete'; save(); render(); };
+  const dl = $('#del'); if (dl) dl.onclick = async () => {
+    if (dl.dataset.sure !== '1') { dl.dataset.sure = '1'; dl.textContent = 'Tap again to delete for good'; return; }
+    for (const p of pics) await tx('photos', 'readwrite', st => st.delete(p.id));
+    await tx('insp', 'readwrite', st => st.delete(cur.id)); showList();
+  };
+}
+async function addPhoto(file, label) {
+  let blob = file;
+  try {
+    const bmp = await createImageBitmap(file); const max = 2000, sc = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc);
+    cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.82)) || file;
+  } catch (e) { blob = file; }
+  const p = {id: 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), inspId: cur.id, label, blob, ts: Date.now()};
+  await tx('photos', 'readwrite', s => s.put(p)); pics.push(p); save(); toast(label + ' saved');
+}
+
+/* ---------- package for Claude: zip with inspection.json, summary.txt, photos ---------- */
+function summary() {
+  const d = cur.d, t = glaTotals(cur), L = [];
+  L.push('AppraisALL inspection', 'Address: ' + (d.address || '') + (d.city ? ', ' + d.city : ''), 'Inspection date: ' + (d.inspDate || ''), 'Form: ' + (d.form || '') + ' · Finish in: ' + (d.software || '') + ' · ' + (d.purpose || '') + ' · ' + (d.loan || ''), '');
+  for (const s of SECTIONS) for (const f of (s.fields || [])) { if (s.id === 'job' || (f.when && !f.when(d))) continue; const v = d[f.k]; if (v === undefined || v === '' || (Array.isArray(v) && !v.length)) continue; L.push(f.label + ': ' + (Array.isArray(v) ? v.join(', ') : v)); }
+  L.push('', 'GLA above grade: ' + t.above + ' sf; basement: ' + t.bsmt + ' sf');
+  for (const a of cur.areas) L.push('  ' + (a.name || 'Area') + ' (' + a.level + '): ' + a.l + ' x ' + a.w + (a.shape === 'Triangle' ? ' triangle' : '') + (a.sub ? ' SUBTRACT' : '') + ' = ' + Math.round(areaSf(a)) + ' sf');
+  L.push('', 'Photos: ' + pics.length);
+  const m = missing(cur); if (m.length) L.push('Missing: ' + m.map(x => x.label).join('; '));
+  return L.join('\n');
+}
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zip(files) {
+  const enc = new TextEncoder(), parts = [], cd = []; let off = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), data = f.data, crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
+    parts.push(new Uint8Array(h.buffer), name, data);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+    cd.push(new Uint8Array(c.buffer), name); off += 30 + name.length + data.length;
+  }
+  const cdLen = cd.reduce((s, p) => s + p.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cdLen, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cd, new Uint8Array(e.buffer)], {type: 'application/zip'});
+}
+async function sendPkg() {
+  const enc = new TextEncoder(), d = cur.d, t = glaTotals(cur);
+  const files = [], meta = [];
+  let n = 1;
+  for (const p of pics) { const nm = 'photos/' + String(n++).padStart(2, '0') + '-' + p.label.replace(/[^A-Za-z0-9]+/g, '-') + '.jpg'; files.push({name: nm, data: new Uint8Array(await p.blob.arrayBuffer())}); meta.push({file: nm, label: p.label, taken: new Date(p.ts).toISOString()}); }
+  const json = {app: 'AppraisALL', version: 1, id: cur.id, status: cur.status, created: cur.created, updated: cur.updated, answers: d, areas: cur.areas.map(a => ({...a, sf: Math.round(areaSf(a))})), gla: {aboveGrade: t.above, basement: t.bsmt}, photos: meta, missing: missing(cur).map(x => x.label)};
+  files.unshift({name: 'summary.txt', data: enc.encode(summary())}, {name: 'inspection.json', data: enc.encode(JSON.stringify(json, null, 2))});
+  const safe = (d.address || 'inspection').replace(/[^A-Za-z0-9 .-]+/g, '').trim().replace(/\s+/g, ' ');
+  const file = new File([zip(files)], 'AppraisALL - ' + safe + ' - ' + (d.inspDate || today()) + '.zip', {type: 'application/zip'});
+  try {
+    if (navigator.canShare && navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: 'AppraisALL - ' + safe}); toast('Sent'); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); toast('Saved to your downloads');
+}
+
+/* ---------- wiring ---------- */
+$('#home').onclick = () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; showList(); };
+$('#prev').onclick = () => { if (sec > 0) { sec--; render(); } };
+$('#next').onclick = () => { if (sec < SECTIONS.length - 1) { sec++; render(); } else showList(); };
+openDB().then(d => { idb = d; showList(); }).catch(() => { $('#view').innerHTML = '<div class="empty">This browser blocked on-phone storage. Open AppraisALL from your home screen in Safari.</div>'; });
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

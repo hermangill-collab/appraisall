@@ -1359,7 +1359,8 @@ function skSheetHTML() {
   const fl = Object.entries(SKLV).filter(([v]) => !have.has(v)).map(([v, l]) => `<div class="sh-row"><b>${l}</b><button data-skaddfloor="${v}" data-same="1">Same footprint<i>Copy the ${SKLV[[...have][0] || '1st'] || '1st floor'} outline</i></button><button data-skaddfloor="${v}">Blank<i>Draw it from scratch</i></button></div>`).join('');
   return `<div class="sk-sheet" id="skSheet"><div><div class="sh-hd"><b>Add to sketch</b><button data-skx="sheetx" aria-label="Close">✕</button></div>
   <small>NEW FLOOR IN ${esc(b.name.toUpperCase())}</small>${fl || '<p class="note">Every floor is already added.</p>'}
-  <small>OTHER BUILDINGS AND UNITS</small><div class="sk-rooms">${BTYPES.map(t => `<button data-skaddbld="${t}">${t}</button>`).join('')}</div></div></div>`;
+  <small>OTHER BUILDINGS AND UNITS</small><div class="sk-rooms">${BTYPES.map(t => `<button data-skaddbld="${t}">${t}</button>`).join('')}</div>
+  <small>WALK-AROUND</small><div class="sh-row"><button data-skx="pastewalk" style="grid-column:1/-1">Paste walk-around<i>Outline measured with the AppraisALL Walk app. In Walk, tap Copy for AppraisALL first.</i></button></div></div></div>`;
 }
 function skUI() {
   const S = sk(), box = $('#skBox'); if (!box) return;
@@ -1374,6 +1375,19 @@ function skUI() {
   for (const b of box.querySelectorAll('[data-skx=undo]')) b.disabled = !skUndo.length;
   for (const b of box.querySelectorAll('[data-skx=redo]')) b.disabled = !skRedo.length;
   const sh = $('#skSheetBox'); sh.innerHTML = skSheet ? skSheetHTML() : '';
+}
+/* an outline measured by walking around the house with AppraisALL Walk (corners in feet, x right, y down) */
+function skPasteWalk(t) {
+  let j = null; try { j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch (e) {}
+  const pts = j && j.app === 'AppraisALL Walk' && Array.isArray(j.corners) ? j.corners.map(p => [+p[0], +p[1]]).filter(p => isFinite(p[0]) && isFinite(p[1])) : [];
+  if (pts.length < 3) return toast('No walk-around found. In AppraisALL Walk, tap Copy for AppraisALL, then try again');
+  const S = sk(); skSnap();
+  const kind = ['Living', 'Garage', 'Other'].includes(j.kind) ? j.kind : 'Living', sh = skNew(kind);
+  sh.start = {x: r2(pts[0][0]), y: r2(pts[0][1])}; delete sh.fresh;
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L >= 0.1) sh.walls.push(angWall(L, Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI)); }
+  sh.closed = true; sh.walk = {method: j.method || '', squared: !!j.squared, closeError: j.closeError ?? null};
+  skSheet = false; skTool = 'select'; skSel = null; skIt = -1; skView = null; S.act = S.shapes.indexOf(sh); save(); skDraw();
+  toast('Walk-around added: ' + sh.walls.length + ' walls, ' + Math.round(skNet(sh)).toLocaleString() + ' sq ft' + (j.closeError != null ? ', closed within ' + ft(j.closeError) + ' ft' : '') + '. Spot-check a wall or two');
 }
 function skNew(kind) {
   const S = sk(), here = S.shapes.filter(onFloor), p = here[here.length - 1] || S.shapes.find(s => (s.bld || 'b1') === skBld);
@@ -1607,6 +1621,7 @@ function skBind() {
     const x = ds.skx;
     if (x === 'add') { skSheet = true; return skUI(); }
     if (x === 'back') return $('#prev').click();
+    if (x === 'pastewalk') { (async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch (er) {} if (!/AppraisALL Walk/.test(t || '')) t = prompt('Paste the walk-around from AppraisALL Walk') || ''; if (t.trim()) skPasteWalk(t); })(); return; }
     if (x === 'itdone') { skIt = -1; return skDraw(); }
     if (x === 'itrot' || x === 'itdel') { const it = skItOk(); if (!it) return; skSnap(); if (x === 'itrot') it.rot = ((it.rot || 0) + 90) % 360; else { S.items.splice(skIt, 1); skIt = -1; } save(); return skDraw(); }
     if (x === 'kmore') { box.classList.toggle('kmore'); return; }

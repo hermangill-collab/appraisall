@@ -1497,7 +1497,7 @@ function skBody(o) {
   }
   return grid + back + sym + dots + front;
 }
-let skLeg = null, skView = null, skK = 1, skVB = [-15, -15, 30, 30], skSel = null, skMove = false, skBuf = '', skDelArm = -1, glaMode = null, skLab = null;
+let skPicked = false, skLeg = null, skView = null, skK = 1, skVB = [-15, -15, 30, 30], skSel = null, skMove = false, skBuf = '', skDelArm = -1, glaMode = null, skLab = null;
 const skExtra = (S, level, bid) => { const out = []; for (const it of S.items || []) if ((level == null || it.level === level) && (it.bld || 'b1') === bid) { const [w, h] = itemSize(it), m = Math.max(w, h) / 2; out.push([it.x - m, it.y - m], [it.x + m, it.y + m]); } for (const L of S.labels || []) if ((level == null || L.level === level) && (L.bld || 'b1') === bid) out.push([L.x - 2, L.y - 1], [L.x + 2, L.y + 1]); return out; };
 function skFitVB(S) { const f = S.shapes.filter(s => (s.bld || 'b1') === skBld); return skBounds(f.length ? f : S.shapes, skExtra(S, null, skBld)); }
 function skDraw() {
@@ -1519,7 +1519,7 @@ function skDisp() {
   const S = sk(), a = S.shapes[S.act], open = a && !a.closed && onFloor(a), len = parseLen(skBuf);
   const dn = skPDir ? DNAME[skPDir] : '';
   if (skMoveOn) { el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}${dn ? ' <span class="dn">' + dn + '</span>' : ''}</b><small>${len > 0 ? (dn ? 'Enter moves ' + ft(len) + ' ft ' + dn + ' without drawing' : 'Pick a direction, then Enter to move') : 'Move: tap an arrow to jump to the next corner, or type a distance, pick a direction, Enter'}</small>`; return; }
-  el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}${dn ? ' <span class="dn">' + dn + '</span>' : ''}</b><small>${/×/.test(skBuf) ? 'Enter draws a box · Arc draws a curved wall (chord × rise) the way the arrow points' : /[∠↱↰]/.test(skBuf) ? 'Tap Enter' : skLegOk() && !len ? 'Type the other leg (like 3 then ↓) to make this wall a diagonal, or Enter to keep the square corner' : len > 0 && dn ? 'Enter adds ' + ft(len) + ' ft ' + dn : len > 0 ? (skMoveOn ? 'Tap the arrow to move that far' : 'Tap the arrow to draw it') : dn ? 'Type the length, then Enter to draw it ' + dn : open && a.walls.length ? 'Next wall: pick the arrow, type the length, Enter (or type the length, then the arrow)' : (skCursor() ? 'Type a length, then an arrow, to draw that wall (3 → then 3 ↓ with no Enter between makes a diagonal). An arrow alone only picks the direction: type the length, then Enter. To move the point without drawing, turn on Move. 25 × 27 then Enter draws a box.' : 'Tap where the first wall starts, or type a length, pick a direction, Enter. 25 × 27 then Enter draws a box.')}</small>`;
+  el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}${dn ? ' <span class="dn">' + dn + '</span>' : ''}</b><small>${/×/.test(skBuf) ? 'Enter draws a box · Arc draws a curved wall (chord × rise) the way the arrow points' : /[∠↱↰]/.test(skBuf) ? 'Tap Enter' : skLegOk() && !len ? 'Type the other leg (like 3 then ↓) to make this wall a diagonal, or Enter to keep the square corner' : len > 0 && dn ? 'Enter adds ' + ft(len) + ' ft ' + dn : len > 0 ? (skMoveOn ? 'Tap the arrow to move that far' : 'Tap the arrow to draw it') : dn ? (skPicked && skRunTo(skPDir) ? ({close: 'Enter closes the shape (' + ft(skRunTo(skPDir).t) + ' ft ' + dn + ') · or type a length, then Enter', join: 'Enter joins the other piece (' + ft(skRunTo(skPDir).t) + ' ft ' + dn + ') · or type a length, then Enter'})[skRunTo(skPDir).kind] : 'Type the length, then Enter to draw it ' + dn) : open && a.walls.length ? 'Next wall: pick the arrow, type the length, Enter (or type the length, then the arrow)' : (skCursor() ? 'Type a length, then an arrow, to draw that wall (3 → then 3 ↓ with no Enter between makes a diagonal). An arrow alone only picks the direction: type the length, then Enter. To move the point without drawing, turn on Move. 25 × 27 then Enter draws a box.' : 'Tap where the first wall starts, or type a length, pick a direction, Enter. 25 × 27 then Enter draws a box.')}</small>`;
 }
 function skKeypad() {
   const k = (v, l, s, cls) => `<button data-skp="${v}" class="${cls || ''}">${l}${s ? `<i>${s}</i>` : ''}</button>`, dk = d => `<button data-skd="${d}" aria-pressed="${d === skPDir}">${ARROW[d]}<i>${DNAME[d]}</i></button>`;
@@ -1748,7 +1748,7 @@ function skAskHTML() {
 }
 let skMerged = false;
 function skAddWall(a, w) {
-  if (a.closed) return; skLock = false; skMerged = false;
+  if (a.closed) return; skLock = false; skMerged = false; skPicked = false;
   delete a.fresh; skBuf = '';
   /* a wall that runs on the same way as the last one makes that wall longer (16.5 then 21.5 south is one 38 ft wall), like TOTAL */
   const l = a.walls[a.walls.length - 1];
@@ -1839,8 +1839,8 @@ function skDir(d) {
   }
   /* like TOTAL: a typed length then an arrow draws that wall right away (no Enter); with Move on it moves the point that far */
   if (parseLen(skBuf) > 0 && !/[×∠↱↰]/.test(skBuf)) { skLock = false; skPDir = d; if (skMerge(d)) return; const n = parseLen(skBuf), r = skEnter(); skLegSet(d, n); return r; }
-  /* an arrow alone only picks the direction: type the length, then Enter (nothing is drawn before that) */
-  skLock = false; skLeg = null;
+  /* an arrow alone only picks the direction: type the length, then Enter; or Enter alone runs that way to close the shape */
+  skLock = false; skLeg = null; skPicked = true;
   skPDir = d;
   for (const b of document.querySelectorAll('#skBox [data-skd]')) b.setAttribute('aria-pressed', b.dataset.skd === d);
   skDisp(); skCanvas();
@@ -1863,7 +1863,21 @@ function skMerge(d) {
   if (!a.closed) toast('Diagonal ' + ft(Math.hypot(dx, dy)) + ' ft: ' + ft(h.len) + ' ' + DWORD[h.dir] + ', ' + ft(v.len) + ' ' + DWORD[v.dir]);
   skDraw(); return true;
 }
+function skRunTo(d) {
+  const a = skOpen(); if (!a || a.closed || !a.walls.length || !DANG.hasOwnProperty(d)) return null;
+  const S = sk(), p = skPts(a), c = p[p.length - 1], s0 = p[0], g = DANG[d] * Math.PI / 180, v = [Math.abs(Math.cos(g)) < 1e-9 ? 0 : Math.cos(g), Math.abs(Math.sin(g)) < 1e-9 ? 0 : Math.sin(g)];
+  const along = q => { const dx = q[0] - c[0], dy = q[1] - c[1], t = dx * v[0] + dy * v[1]; return t > 0.05 && Math.abs(dx * v[1] - dy * v[0]) < 0.05 ? t : null; };
+  let best = null; const take = (q, kind) => { const t = along(q); if (t != null && (!best || t < best.t - 1e-6)) best = {t, kind}; };
+  if (a.walls.length >= 2) take(s0, 'close');
+  for (const o of S.shapes) if (o !== a && !o.closed && o.walls.length && o.level === a.level && (o.bld || 'b1') === (a.bld || 'b1') && (o.kind || '') === (a.kind || '')) { const q = skPts(o); take(q[0], 'join'); take(q[q.length - 1], 'join'); }
+  return best;
+}
 function skEnter() {
+  if (!skBuf && !skMoveOn && skPicked && skPDir && !skPick) {
+    const r = skRunTo(skPDir); skPicked = false;
+    if (!r) return toast('Nothing to close that way. Type the length, then Enter');
+    skSnap(); skLeg = null; skAddWall(skOpen(), {dir: skPDir, len: r2(r.t)}); save(); return skDraw();
+  }
   if (!skBuf && !skMoveOn) { const o = skOpen(); if (skLegOk() || (o && !o.closed && o.walls.length)) { skLeg = null; return skDisp(); } }
   skLeg = null;
   if (skPick && !skMoveOn) skStartHere();

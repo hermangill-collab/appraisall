@@ -191,7 +191,7 @@ footer #next{background:var(--em);border-color:var(--em);color:var(--on-em);flex
 .bkb{display:flex;flex-direction:column;gap:6px;flex:none}
 .bkb button,.bkb label{border:0;border-radius:12px;background:var(--em);color:var(--on-em);font-weight:700;padding:9px 14px;font-size:14px;text-align:center;position:relative;cursor:pointer}
 .bkb label{background:none;color:var(--ink);border:1px solid var(--line)}
-.bkb input{position:absolute;width:1px;height:1px;opacity:0}
+.bkb input,.bk .lnk input{position:absolute;width:1px;height:1px;opacity:0}.bk label.lnk{position:relative}.bk small.bkf{margin-top:6px}.bkb button:disabled{opacity:.45}
 @media (max-width:599px){.tabs{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.tab .tl{display:none}.tab .ts{display:inline}.tab{font-size:12px;letter-spacing:-.2px;padding:7px 0}}
 #foot{display:none!important}
 body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
@@ -1164,7 +1164,7 @@ let saveT;
 async function saveNow() { if (!cur) return; clearTimeout(saveT); try { await tx('insp', 'readwrite', s => s.put(cur)); $('#save').textContent = 'Saved'; } catch (e) { $('#save').textContent = 'Not saved!'; } }
 addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
 function save() {
-  cur.updated = Date.now();
+  cur.updated = Date.now(); if (BKN) icloudSoon(20000);
   try { const typing = document.activeElement && document.activeElement.id === 'skNameIn'; /* while an area's name is being typed, wait: one message for the finished name, not one per letter */ const ks = typing && save.id === cur.id ? save.ks : SHOTS(cur).map(x => x.k); if (!typing && save.id === cur.id && save.ks) { const nw = SHOTS(cur).filter(x => !save.ks.includes(x.k)); if (nw.length && document.querySelector('#skCan')) { toast.add = {msg: 'Added to Photos: ' + nw.map(x => capOf(x, isAz())).join(', '), until: Date.now() + 3500}; setTimeout(() => toast(''), 40); } } save.ks = ks; save.id = cur.id; } catch (e) {}
   $('#save').textContent = 'Saving…';
   clearTimeout(saveT);
@@ -2113,19 +2113,18 @@ async function showList() {
   list = every.filter(c => !c.deleted); const gone = every.filter(c => c.deleted && Date.now() - c.deleted <= MONTH);
   $('#home').hidden = true; $('#tabs').hidden = true; $('#foot').hidden = true;
   $('#hsub').textContent = ''; $('#brand').hidden = false;
-  $('#view').innerHTML = `<button class="big" id="new">+ New inspection</button><button class="pastej" id="pasteJob">Paste a job from Claude</button>` + inboxBar() + (list.length || lastBk() ? backupBar(list) : `<div class="bk"><div><b>Moving from another phone?</b><small>Restore a backup file to bring your inspections over.</small></div><div class="bkb"><label>Restore<input type="file" accept=".zip,.json,application/zip,application/json" id="bkFile"></label></div></div>`) +
+  $('#view').innerHTML = `<button class="big" id="new">+ New inspection</button><button class="pastej" id="pasteJob">Paste a job from Claude</button>` + inboxBar() + (list.length || lastBk() || BKN ? backupBar(list) : `<div class="bk"><div><b>Moving from another phone?</b><small>Restore a backup file to bring your inspections over.</small></div><div class="bkb"><label>Restore<input type="file" accept=".zip,.json,application/zip,application/json" id="bkFile"></label></div></div>`) +
     (list.length ? list.map(c => `<div class="lirow"><button class="li" data-id="${esc(c.id)}"><div><b>${esc(c.d.address || 'No address yet')}</b><small>${esc([c.d.city, c.d.inspDate, c.d.form, c.d.jobId ? 'from Claude' : ''].filter(Boolean).join(' · '))}</small></div><span class="pill ${c.status === 'Complete' ? 'done' : ''}">${esc(c.status)}</span></button><button class="licopy" data-copy="${esc(c.id)}" aria-label="New job from ${esc(c.d.address || 'this inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button class="lidel" data-del="${esc(c.id)}" aria-label="Delete ${esc(c.d.address || 'inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join('')
       : `<div class="empty">No inspections yet. Everything you enter stays on this phone, even with no signal, until you send it.</div>`) +
     (list.length ? '<p class="note lihint">Tip: the copy button starts a new job with the site, project, exterior and heating answers from that one: handy for another unit in the same building or a house in the same tract.</p>' : '') +
     (gone.length ? `<details class="gone"><summary>Recently deleted (${gone.length})</summary><p class="note">Kept for 30 days, then removed for good.</p>${gone.map(c => `<div class="gonerow"><div><b>${esc(c.d.address || 'No address yet')}</b><small>Deleted ${esc(new Date(c.deleted).toLocaleDateString([], {month: 'short', day: 'numeric'}))}</small></div><button class="chip" data-undel="${esc(c.id)}">Restore</button></div>`).join('')}</details>` : '');
-  const bn = $('#bkNow'); if (bn) bn.onclick = backupAll;
+  bkBind();
   const ibs = $('#inboxSet'); if (ibs) ibs.onclick = () => NATIVE ? native({type: 'signIn'}) : inboxSetup();
   const ibo = $('#inboxOut'); if (ibo) ibo.onclick = () => { if (!confirm('Sign out? Jobs already on this phone stay here.')) return; native({type: 'signOut'}); try { localStorage.removeItem(INBOX); } catch (e) {} showList(); };
   const ibn = $('#inboxNow'); if (ibn) ibn.onclick = async () => { ibn.textContent = 'Checking…'; const n = await inboxTick(true), c = lsGet(INBOX, {}); if (!c.err && !n) toast('No new jobs'); };
   if (!showList.quiet) setTimeout(() => inboxTick(), 300);
   $('#pasteJob').onclick = async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) {} if (!/AppraisALL|#job=/.test(t || '')) t = prompt('Paste the job link or text Claude gave you') || ''; if (t.trim()) importJob(t); };
-  const bs = $('#bkSave'); if (bs) bs.onclick = bkSave;
-  const bf = $('#bkFile'); if (bf) bf.onchange = () => { if (bf.files[0]) restoreFrom(bf.files[0]); };
+  if (BKN) icloudSoon(1500);
   $('#new').onclick = async () => { cur = blank(); await tx('insp', 'readwrite', s => s.put(cur)); openInsp(cur.id); };
   if (showList.after) setTimeout(showList.after, 0);
   for (const b of document.querySelectorAll('.li')) b.onclick = () => openInsp(b.dataset.id);
@@ -2134,7 +2133,7 @@ async function showList() {
     const c = every.find(x => x.id === b.dataset.del); if (!c) return; c.deleted = Date.now();
     await tx('insp', 'readwrite', st => st.put(c)); showList(); toast('Moved to Recently deleted (bottom of the list)');
   };
-  for (const b of document.querySelectorAll('[data-undel]')) b.onclick = async () => { const c = every.find(x => x.id === b.dataset.undel); if (!c) return; delete c.deleted; await tx('insp', 'readwrite', st => st.put(c)); showList(); toast('Restored'); };
+  for (const b of document.querySelectorAll('[data-undel]')) b.onclick = async () => { const c = every.find(x => x.id === b.dataset.undel); if (!c) return; delete c.deleted; c.undel = Date.now(); await tx('insp', 'readwrite', st => st.put(c)); showList(); toast('Restored'); };
   for (const b of document.querySelectorAll('[data-copy]')) b.onclick = async () => { const src = every.find(x => x.id === b.dataset.copy); if (!src) return; cur = copyJob(src); await tx('insp', 'readwrite', st => st.put(cur)); list = [cur, ...list]; openInsp(cur.id); toast('New job from ' + (src.d.address || 'that inspection') + ': site, project, exterior and heating copied. Enter the address'); };
 }
 /* keep the screen on while an inspection is open (TOTAL for Mobile added the same option) */
@@ -3028,16 +3027,130 @@ async function restoreFrom(file) {
   try {
     const z = await unzip(file), j = z['backup.json'] ? JSON.parse(await unzipText(z['backup.json'])) : null;
     if (!j || j.app !== 'AppraisALL' || !Array.isArray(j.inspections)) return toast('That file isn\'t an AppraisALL backup');
-    const have = new Map((await all('insp')).map(x => [x.id, x])), havePh = new Set((await all('photos')).map(x => x.id)); let ni = 0, np = 0;
-    for (let c of j.inspections) { const h = have.get(c.id); if (h && !h.deleted && (h.updated || 0) >= (c.updated || 0)) continue; if (h && h.deleted && !c.deleted && (h.updated || 0) >= (c.updated || 0)) c = {...h}, delete c.deleted; await tx('insp', 'readwrite', st => st.put(c)); ni++; }
-    for (const m of j.photos || []) { if (havePh.has(m.id) || !z[m.file]) continue; const blob = new Blob([await unzipBlob(z[m.file])], {type: 'image/jpeg'}); await tx('photos', 'readwrite', st => st.put({id: m.id, inspId: m.inspId, label: m.label, blob, ts: m.ts, ...(m.sec ? {sec: m.sec} : {})})); np++; }
-    toast(ni || np ? 'Restored ' + ni + ' inspection' + (ni === 1 ? '' : 's') + ' and ' + np + ' photo' + (np === 1 ? '' : 's') : 'Everything in that backup is already on this phone'); showList();
+    const r = await mergeBackup(j, async m => z[m.file] ? new Blob([await unzipBlob(z[m.file])], {type: 'image/jpeg'}) : null);
+    toast(r.msg); showList();
   } catch (e) { toast('Could not read that backup file'); }
 }
-function backupBar(list) {
-  const t = lastBk(), ch = list.filter(c => (c.updated || 0) > t).length, when = t ? new Date(t).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '';
-  return `<div class="bk ${ch ? 'due' : ''}"><div><b>${t ? 'Backed up ' + esc(when) : 'Not backed up yet'}</b><small>${ch ? ch + ' inspection' + (ch > 1 ? 's' : '') + ' changed since. ' : ''}Back up saves everything (answers, sketches, photos) as one file: pick Save to Files, then iCloud Drive or Google Drive.</small></div><div class="bkb">${bkReady ? `<button id="bkSave">Save backup file (${(bkReady.size / 1048576).toFixed(1)} MB)</button>` : '<button id="bkNow">Back up</button>'}<label>Restore<input type="file" accept=".zip,.json,application/zip,application/json" id="bkFile"></label></div></div>`;
+/* puts a backup's inspections and photos on this phone: newer copies win, nothing here is removed */
+async function mergeBackup(j, getBlob, progress) {
+  const have = new Map((await all('insp')).map(x => [x.id, x])), havePh = new Set((await all('photos')).map(x => x.id)); let ni = 0, np = 0, miss = 0;
+  for (let c of j.inspections) { const h = have.get(c.id); if (h && !h.deleted && (h.updated || 0) >= (c.updated || 0)) continue; if (h && h.deleted && !c.deleted && (h.updated || 0) >= (c.updated || 0)) c = {...h}, delete c.deleted; await tx('insp', 'readwrite', st => st.put(c)); ni++; }
+  const todo = (j.photos || []).filter(m => m && m.id && !havePh.has(m.id));
+  for (let i = 0; i < todo.length; i++) {
+    const m = todo[i]; if (progress) progress(i + 1, todo.length);
+    let blob = null; try { blob = await getBlob(m); } catch (e) { blob = null; }
+    if (!blob) { miss++; continue; }
+    await tx('photos', 'readwrite', st => st.put({id: m.id, inspId: m.inspId, label: m.label, blob, ts: m.ts, ...(m.sec ? {sec: m.sec} : {}), ...(m.q ? {q: m.q} : {})})); np++;
+  }
+  const msg = (ni || np ? 'Restored ' + ni + ' inspection' + (ni === 1 ? '' : 's') + ' and ' + np + ' photo' + (np === 1 ? '' : 's') : 'Everything in that backup is already on this phone') + (miss ? '. ' + miss + ' photo' + (miss === 1 ? '' : 's') + ' could not be read yet; try again on WiFi' : '');
+  return {ni, np, miss, msg};
 }
+function backupBar(list) {
+  if (BKN) return icloudBar();
+  const t = lastBk(), ch = list.filter(c => (c.updated || 0) > t).length, when = t ? new Date(t).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '';
+  return `<div class="bk ${ch ? 'due' : ''}" id="bkBar"><div><b>${t ? 'Backed up ' + esc(when) : 'Not backed up yet'}</b><small>${ch ? ch + ' inspection' + (ch > 1 ? 's' : '') + ' changed since. ' : ''}Back up saves everything (answers, sketches, photos) as one file: pick Save to Files, then iCloud Drive or Google Drive.</small></div><div class="bkb">${bkReady ? `<button id="bkSave">Save backup file (${(bkReady.size / 1048576).toFixed(1)} MB)</button>` : '<button id="bkNow">Back up</button>'}<label>Restore<input type="file" accept=".zip,.json,application/zip,application/json" id="bkFile"></label></div></div>`;
+}
+
+function bkBind() {
+  const bn = $('#bkNow'); if (bn) bn.onclick = backupAll;
+  const bs = $('#bkSave'); if (bs) bs.onclick = bkSave;
+  const bf = $('#bkFile'); if (bf) bf.onchange = () => { if (bf.files[0]) restoreFrom(bf.files[0]); };
+  const bc = $('#bkCloud'); if (bc) bc.onclick = async () => {
+    bc.textContent = 'Backing up…'; bc.disabled = true; await icloudSync(true); const st = lsGet(ICL, {});
+    toast(st.err ? 'Backup didn\'t finish: ' + st.err : 'Backed up to iCloud');
+  };
+  const br = $('#bkCloudRes'); if (br) br.onclick = () => icloudRestore(br);
+}
+
+/* ---------- automatic backup to iCloud Drive (iPhone app): answers and sketches whenever they change, photos on WiFi.
+   It adds to the backup and never empties it: a new or wiped phone can't erase what's there. Files app: iCloud Drive > AppraisALL ---------- */
+const BKN = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.appraisallBk);
+const ICL = 'appraisall-icloud';
+let bkNet = {checked: false, available: false, wifi: false, online: false}, bkBusy = null, bkAgain = false, bkT = null;
+const bkCall = m => window.webkit.messageHandlers.appraisallBk.postMessage(m);
+const bkv = c => Math.max(c.updated || 0, c.deleted || 0, c.undel || 0);
+const psig = p => p.id + ':' + (p.blob ? p.blob.size : 0);
+const b64of = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+const blobOf = b64 => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], {type: 'image/jpeg'}); };
+const icloudSoon = ms => { if (!BKN) return; clearTimeout(bkT); bkT = setTimeout(() => icloudSync(), ms); };
+const bkRefresh = () => { const el = $('#bkBar'); if (el && !cur) { el.outerHTML = backupBar(list); bkBind(); } };
+window.appraisallBkNet = n => {
+  const was = bkNet; bkNet = {...bkNet, ...n, checked: true};
+  if ((n.wifi && !was.wifi) || (n.available && !was.available)) icloudSoon(3000);
+  if (n.available !== was.available || !was.checked) bkRefresh();
+};
+async function icloudSync(force) {
+  if (!BKN || !idb) return;
+  if (bkBusy) { bkAgain = true; return bkBusy; }
+  clearTimeout(bkT);
+  bkBusy = (async () => {
+    const st = lsGet(ICL, {}); st.photos = st.photos || {};
+    try {
+      const s0 = await bkCall({op: 'status'}); bkNet = {...bkNet, ...s0, checked: true};
+      if (!s0.available) { st.err = 'off'; return lsSet(ICL, st); }
+      const ins = await all('insp'), ph = await all('photos'), r = await bkCall({op: 'read'});
+      let rem = null; try { rem = r.json ? JSON.parse(r.json) : null; } catch (e) { rem = null; }
+      if (r.json && (!rem || rem.app !== 'AppraisALL' || !Array.isArray(rem.inspections))) throw new Error('The iCloud backup file could not be read, so it was left as it is');
+      const there = new Set(r.photos || []), remPh = rem && Array.isArray(rem.photos) ? rem.photos : [], remSig = new Map(remPh.map(m => [m.id, m.sig]));
+      // inspections: the newer copy of each wins; ones only in iCloud stay (another phone's, or from before a reinstall)
+      const M = new Map(), newer = new Set(), purge = new Set(), MONTH = 30 * 864e5, now = Date.now();
+      for (const c of rem ? rem.inspections : []) if (c && c.id) M.set(c.id, c);
+      for (const c of ins) { const o = M.get(c.id); if (!o || bkv(c) > bkv(o)) newer.add(c.id); if (!o || bkv(c) >= bkv(o)) M.set(c.id, c); }
+      for (const [id, c] of M) if (c.deleted && now - c.deleted > MONTH) { purge.add(id); M.delete(id); }
+      // photos: for an inspection changed here since the last backup, this phone's set is the one to keep (a deleted photo leaves the list)
+      const P = new Map();
+      for (const m of remPh) if (m && m.id && M.has(m.inspId) && !newer.has(m.inspId)) P.set(m.id, m);
+      for (const x of ph) if (M.has(x.inspId)) P.set(x.id, {id: x.id, inspId: x.inspId, label: x.label, ts: x.ts, file: 'photos/' + x.id + '.jpg', sig: psig(x), ...(x.sec ? {sec: x.sec} : {}), ...(x.q ? {q: x.q} : {})});
+      let pend = 0, sent = 0;
+      const camOn = () => { const k = $('#cam'); return k && !k.hidden; };
+      for (const x of ph) {
+        if (!M.has(x.inspId)) continue;
+        const sg = psig(x);
+        if (there.has(x.id) && (st.photos[x.id] === sg || remSig.get(x.id) === sg)) { st.photos[x.id] = sg; continue; }
+        if (!force && (!bkNet.wifi || camOn())) { pend++; continue; }
+        await bkCall({op: 'writePhoto', id: x.id, b64: await b64of(x.blob)}); st.photos[x.id] = sg; sent++;
+        if (sent % 10 === 0) lsSet(ICL, st);
+      }
+      const body = {inspections: [...M.values()], photos: [...P.values()]};
+      if (!rem || JSON.stringify(body) !== JSON.stringify({inspections: rem.inspections, photos: remPh}))
+        await bkCall({op: 'writeJson', text: JSON.stringify({app: 'AppraisALL', kind: 'backup', version: 1, created: new Date().toISOString(), ...body})});
+      const gone = remPh.filter(m => m && purge.has(m.inspId)).map(m => m.id);
+      if (gone.length) await bkCall({op: 'deletePhotos', ids: gone});
+      const mine = new Set(ph.map(x => x.id)); for (const id in st.photos) if (!mine.has(id)) delete st.photos[id];
+      const here = new Set(ins.map(c => c.id)); st.missing = [...M.values()].filter(c => !c.deleted && !here.has(c.id)).length;
+      st.pend = pend; st.err = ''; st.at = Date.now(); lsSet(ICL, st);
+    } catch (e) { st.err = String((e && e.message) || e || 'error').slice(0, 140); lsSet(ICL, st); }
+  })();
+  try { await bkBusy; } finally { bkBusy = null; bkRefresh(); if (bkAgain) { bkAgain = false; icloudSoon(1500); } }
+}
+async function icloudRestore(btn) {
+  btn.disabled = true; btn.textContent = 'Reading iCloud…';
+  try {
+    const r = await bkCall({op: 'read'}); let j = null; try { j = r.json ? JSON.parse(r.json) : null; } catch (e) { j = null; }
+    if (!j || j.app !== 'AppraisALL' || !Array.isArray(j.inspections)) { toast('No AppraisALL backup in iCloud yet'); return bkRefresh(); }
+    const there = new Set(r.photos || []);
+    const res = await mergeBackup(j, async m => there.has(m.id) ? blobOf(await bkCall({op: 'readPhoto', id: m.id})) : null, (i, n) => { btn.textContent = 'Photo ' + i + ' of ' + n + '…'; });
+    toast(res.msg);
+  } catch (e) { toast('Restore from iCloud didn\'t finish: ' + ((e && e.message) || e)); }
+  showList();
+}
+function icloudBar() {
+  const st = lsGet(ICL, {}), off = st.err === 'off' || (bkNet.checked && !bkNet.available), pend = st.pend || 0, err = !off && st.err;
+  const when = st.at ? new Date(st.at).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '';
+  const head = off ? 'iCloud backup is off' : err ? 'iCloud backup didn\'t finish' : !st.at ? 'Backs up to iCloud by itself' : (pend ? 'Answers backed up to iCloud ' : 'Backed up to iCloud ') + esc(when);
+  const sub = off ? 'Turn on iCloud Drive (Settings › your name › iCloud › iCloud Drive) and AppraisALL backs up by itself. Until then, save a backup file.'
+    : err ? esc(err) + '. It tries again by itself.'
+    : st.missing ? st.missing + ' inspection' + (st.missing > 1 ? 's' : '') + ' in your iCloud backup ' + (st.missing > 1 ? 'aren\'t' : 'isn\'t') + ' on this device. Tap Restore from iCloud to bring ' + (st.missing > 1 ? 'them' : 'it') + ' here.'
+    : pend ? pend + ' photo' + (pend > 1 ? 's wait' : ' waits') + ' for WiFi (or tap Back up now).'
+    : 'Answers and sketches as you go, photos on WiFi. In the Files app: iCloud Drive › AppraisALL.';
+  const files = `<small class="bkf">${bkReady ? '' : '<button class="lnk" id="bkNow">Save a backup file</button> · '}<label class="lnk">Restore a file<input type="file" accept=".zip,.json,application/zip,application/json" id="bkFile"></label></small>`;
+  return `<div class="bk ${off || err ? 'due' : ''}" id="bkBar"><div><b>${head}</b><small>${sub}</small>${files}</div><div class="bkb">${bkReady ? `<button id="bkSave">Save backup file (${(bkReady.size / 1048576).toFixed(1)} MB)</button>` : `<button id="bkCloud"${off ? ' disabled' : ''}>Back up now</button>`}<button class="alt" id="bkCloudRes"${off ? ' disabled' : ''}>Restore from iCloud</button></div></div>`;
+}
+document.addEventListener('visibilitychange', async () => {
+  if (!BKN || !idb) return;
+  if (document.visibilityState === 'visible') return icloudSoon(5000);
+  try { await saveNow(); await icloudSync(); } finally { bkCall({op: 'idle'}).catch(() => {}); }
+});
 
 /* ---------- wiring ---------- */
 $('#formSel').onchange = () => switchForm($('#formSel').value);

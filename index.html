@@ -182,6 +182,7 @@ footer #next{background:var(--em);border-color:var(--em);color:var(--on-em);flex
 .mk canvas{max-width:100%;max-height:calc(100% - 90px);touch-action:none;background:#111}
 .mkb{display:flex;gap:10px}.mkb button{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:12px;padding:10px 18px;font-weight:800;font-size:15px}.mkb .pri{background:linear-gradient(180deg,#f2f4f6,#c9ced3);color:#0b0c0d}
 .dirl{display:inline-block;margin:-4px 0 16px;font-weight:700;color:var(--ink)}
+.precard{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--em);border-radius:14px;padding:10px 12px;margin:0 0 14px;font-size:14px;line-height:1.4}.precard b{display:block;margin-bottom:4px}.precard small{display:block;margin-top:6px;color:var(--mut, #777)}.bkb button.alt{background:none;color:var(--ink);border:1px solid var(--line)}.jobcard{border-color:var(--em);flex-direction:column;align-items:stretch}.jobcard .bkb{flex-direction:row}.jobcard .bkb>*{flex:1}.finfo:has(.precard){background:none;border:0;padding:0}
 .pastej{display:block;width:100%;margin:-4px 0 14px;background:none;border:1px dashed var(--line);border-radius:14px;padding:10px;color:var(--ink);font-weight:700;font-size:15px}
 .bk{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 14px}
 .bk.due{border-color:#e98aa3;background:var(--pink)}
@@ -542,6 +543,7 @@ const yes = k => d => d[k] === 'Yes';
 
 /* ---------- sections: what you walk through. Each form gets its own ---------- */
 const JOB = [
+  {t:'info', when:d => Array.isArray(d.pre) && d.pre.length > 0, html:d => `<div class="precard"><b>From the pre-input</b>${d.pre.map(x => `<div>${esc(x)}</div>`).join('')}<small>From records and the order, not your inspection: go by what you see and measure.</small></div>`},
   {k:'address', t:'text', label:'Subject address', req:1, ph:'123 Main St'},
   {k:'city', t:'text', label:'City, ZIP', ph:'Oakland 94610'},
   {k:'inspDate', t:'date', label:'Inspection date', req:1},
@@ -2116,7 +2118,7 @@ async function showList() {
     (list.length ? '<p class="note lihint">Tip: the copy button starts a new job with the site, project, exterior and heating answers from that one: handy for another unit in the same building or a house in the same tract.</p>' : '') +
     (gone.length ? `<details class="gone"><summary>Recently deleted (${gone.length})</summary><p class="note">Kept for 30 days, then removed for good.</p>${gone.map(c => `<div class="gonerow"><div><b>${esc(c.d.address || 'No address yet')}</b><small>Deleted ${esc(new Date(c.deleted).toLocaleDateString([], {month: 'short', day: 'numeric'}))}</small></div><button class="chip" data-undel="${esc(c.id)}">Restore</button></div>`).join('')}</details>` : '');
   const bn = $('#bkNow'); if (bn) bn.onclick = backupAll;
-  $('#pasteJob').onclick = async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) {} if (!/AppraisALL/.test(t || '')) t = prompt('Paste the job text Claude gave you') || ''; if (t.trim()) importJob(t); };
+  $('#pasteJob').onclick = async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) {} if (!/AppraisALL|#job=/.test(t || '')) t = prompt('Paste the job link or text Claude gave you') || ''; if (t.trim()) importJob(t); };
   const bs = $('#bkSave'); if (bs) bs.onclick = bkSave;
   const bf = $('#bkFile'); if (bf) bf.onchange = () => { if (bf.files[0]) restoreFrom(bf.files[0]); };
   $('#new').onclick = async () => { cur = blank(); await tx('insp', 'readwrite', s => s.put(cur)); openInsp(cur.id); };
@@ -2908,13 +2910,41 @@ async function bkSave() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); toast('Backup saved to your downloads'); done();
 }
 /* a job from Claude: the pre-input facts (address, form, loan, public record) so the inspection starts filled in and you only fix what's different */
+const b64u = x => { x = x.replace(/-/g, '+').replace(/_/g, '/'); while (x.length % 4) x += '='; const bin = atob(x), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); };
+function jobParse(t) {
+  t = String(t || '').trim(); const m = t.match(/#job=([A-Za-z0-9_-]+)/); if (m) t = b64u(m[1]);
+  const a = t.indexOf('{'), b = t.lastIndexOf('}'), j = JSON.parse(t.slice(a, b + 1));
+  if (j.app !== 'AppraisALL' || !j.answers || typeof j.answers !== 'object') throw 0;
+  return j;
+}
 async function importJob(t) {
-  try {
-    const a = t.indexOf('{'), b = t.lastIndexOf('}'), j = JSON.parse(t.slice(a, b + 1));
-    if (j.app !== 'AppraisALL' || !j.answers || typeof j.answers !== 'object') throw 0;
-    const c = blank(); Object.assign(c.d, j.answers); if (j.answers.form) { formChanged(c.d); Object.assign(c.d, j.answers); }
-    await tx('insp', 'readwrite', st => st.put(c)); cur = c; list = await all('insp'); openInsp(c.id); toast('Job started: ' + (c.d.address || 'new inspection') + '. Check each tab and fix anything that\'s different');
-  } catch (e) { toast('That isn\'t an AppraisALL job. Ask Claude for the job text again'); }
+  let j; try { j = jobParse(t); } catch (e) { return toast('That isn\'t an AppraisALL job. Ask Claude for the job link again'); }
+  const pre = Array.isArray(j.pre) ? j.pre.map(String).slice(0, 40) : null, id = j.jobId ? String(j.jobId) : '';
+  const have = id ? (await all('insp')).find(c => !c.deleted && c.d.jobId === id) : null;
+  if (have) {
+    let n = 0; for (const [k, v] of Object.entries(j.answers)) if (empty(have.d[k]) && !empty(v)) { have.d[k] = v; n++; }
+    if (pre) have.d.pre = pre; have.updated = Date.now();
+    await tx('insp', 'readwrite', st => st.put(have)); cur = have; list = (await all('insp')).filter(c => !c.deleted); openInsp(have.id);
+    return toast('This job is already on this phone' + (n ? '. Filled ' + n + ' blank answer' + (n > 1 ? 's' : '') + ' from the new link' : '. Your answers were kept'));
+  }
+  const c = blank(); Object.assign(c.d, j.answers); if (j.answers.form) { formChanged(c.d); Object.assign(c.d, j.answers); }
+  if (pre) c.d.pre = pre; if (id) c.d.jobId = id;
+  await tx('insp', 'readwrite', st => st.put(c)); cur = c; list = (await all('insp')).filter(c => !c.deleted); openInsp(c.id); toast('Job started: ' + (c.d.address || 'new inspection') + '. Check each tab and fix anything that\'s different');
+}
+/* a job link from Claude (#job=…): the Home Screen app takes it straight in. In a browser tab, ask: on iPhone the Home Screen app keeps its own inspections, apart from Safari's */
+const JOB_LINK = /^#job=/.test(location.hash) ? location.hash : '';
+if (JOB_LINK) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+addEventListener('hashchange', async () => { if (!/^#job=/.test(location.hash)) return; const h = location.hash; try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} await saveNow(); await showList(); jobFromLink(h); });
+function jobFromLink(h) {
+  let j; try { j = jobParse(h); } catch (e) { return toast('That job link is cut off. Ask Claude to send it again'); }
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true) return importJob(h);
+  const t = JSON.stringify(j), ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const el = document.createElement('div'); el.className = 'bk jobcard';
+  const cp = '<button id="jobCopy">Copy for Home Screen app</button>', here = `<button id="jobHere"${ios ? ' class="alt"' : ''}>Start it here</button>`;
+  el.innerHTML = `<div><b>Job from Claude: ${esc(j.answers.address || 'new inspection')}</b><small>${ios ? 'If you open AppraisALL from your Home Screen: tap Copy, open AppraisALL there and tap Paste a job from Claude. Its inspections are kept apart from this browser\'s.' : 'Start it here, or copy it to paste into AppraisALL on another device.'}</small></div><div class="bkb">${ios ? cp + here : here + cp}</div>`;
+  $('#view').prepend(el);
+  $('#jobCopy').onclick = async () => { try { await navigator.clipboard.writeText(t); toast('Copied. Open AppraisALL from your Home Screen and tap Paste a job from Claude'); } catch (e) { prompt('Copy this, then paste it in AppraisALL', t); } };
+  $('#jobHere').onclick = () => importJob(t);
 }
 async function restoreFrom(file) {
   if (/\.json$/i.test(file.name)) return importJob(await file.text());
@@ -2937,7 +2967,7 @@ $('#formSel').onchange = () => switchForm($('#formSel').value);
 $('#home').onclick = async () => { await saveNow(); urls.forEach(u => URL.revokeObjectURL(u)); urls = []; showList(); };
 $('#prev').onclick = () => { if (sec > 0) { sec--; render(); } };
 $('#next').onclick = () => { if (sec < secs(cur.d).length - 1) { sec++; render(); } else showList(); };
-openDB().then(d => { idb = d; showList(); }).catch(() => { $('#view').innerHTML = '<div class="empty">This browser blocked on-phone storage. Open AppraisALL from your home screen in Safari.</div>'; });
+openDB().then(async d => { idb = d; await showList(); if (JOB_LINK) jobFromLink(JOB_LINK); }).catch(() => { $('#view').innerHTML = '<div class="empty">This browser blocked on-phone storage. Open AppraisALL from your home screen in Safari.</div>'; });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 const setHH = () => { const h = document.querySelector('header'); if (h) document.documentElement.style.setProperty('--hh', h.offsetHeight + 'px'); };
 let rzT; addEventListener('resize', () => { setHH(); clearTimeout(rzT); rzT = setTimeout(() => { setHH(); if ($('#skCan')) skCanvas(); }, 120); if ($('#skCan')) skCanvas(); });

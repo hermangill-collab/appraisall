@@ -415,6 +415,35 @@ body.skfull .toast{bottom:auto!important;top:calc(56px + env(safe-area-inset-top
   body.skfull .kp.ex>button,body.skfull .kp.ex>.mv,body.skfull .kp.ex>[data-skx=close]{min-height:0;height:34px;font-size:12px;line-height:1.1}
   body.skfull .sk-hint{font-size:11px;max-width:52%}
 }
+/* landscape, taller than a phone (tablets, fold-out phones, laptops): a bigger drawing and a narrow panel on the right like TOTAL and apprAIz;
+   the keypad stacks its numbers over the arrows so the panel can be thin */
+@media (min-width:700px) and (min-height:451px){
+  body.skfull .sk-main{grid-template-columns:96px minmax(0,1fr) clamp(196px,23vw,240px)}
+  body.skfull #skBox.skhide .sk-main{grid-template-columns:96px minmax(0,1fr)}
+  body.skfull .sk-disp small{display:none}
+  body.skfull .sk-disp b{font-size:22px}
+  body.skfull .kp2{grid-template-columns:1fr;gap:6px}
+  body.skfull .kp{gap:4px}
+  body.skfull .kp button,body.skfull .kp.dir button{min-height:0;height:min(44px,calc((100dvh - 210px) / 9));font-size:18px}
+  body.skfull .kp.ex{grid-template-columns:1fr 1fr;gap:4px;margin-top:0}
+  body.skfull .kp.ex>button{grid-column:auto!important;min-height:0!important;height:36px!important;font-size:12px!important;line-height:1.1}
+  body.skfull .sk-side{gap:6px}
+  body.skfull .sk-side .row2,body.skfull .sk-side .sk-props,body.skfull .sk-side .sk-props .row{grid-template-columns:minmax(0,1fr)}
+  body.skfull .sk-side .sk-props>*{grid-column:1/-1}
+  body.skfull .sk-side .row2 select{width:100%;min-width:0}
+}
+@media (min-width:700px) and (min-height:540px){
+  body.skfull .sk-main{grid-template-columns:60px minmax(0,1fr) clamp(196px,23vw,240px)}
+  body.skfull #skBox.skhide .sk-main{grid-template-columns:60px minmax(0,1fr)}
+  body.skfull .sk-rail{grid-template-columns:1fr;gap:3px}
+  body.skfull .sk-rail button{padding:4px 0 3px;font-size:9.5px}
+  body.skfull .sk-rail svg{width:18px;height:18px}
+}
+/* sideways: keep clear of a notch at the side, but where the status bar already takes the top (fold-out phones, iPads) the sides are free,
+   and the bottom edge only needs room for the home bar */
+@media (orientation:landscape){
+  body.skfull #skBox{padding-right:max(6px, calc(env(safe-area-inset-right) - 100 * env(safe-area-inset-top)));padding-left:max(6px, calc(env(safe-area-inset-left) - 100 * env(safe-area-inset-top)));padding-bottom:max(6px, calc(env(safe-area-inset-bottom) - 24px))}
+}
 </style>
 <footer id="foot" hidden><button id="prev">Back</button><button id="next">Next</button></footer>
 <div id="cam" hidden><video id="camV" playsinline autoplay muted></video><img id="camLast" alt="">
@@ -994,7 +1023,26 @@ function SHOTS(c) {
   /* street both ways */
   add('Street', 'Subject Street', 'Street Scene' + (st ? ' - ' + st : ''), 'Site: Property Access (Street Scene)', 1);
   add('Street 2', 'STREET SCENE - OPPOSITE DIRECTION', 'Street Scene' + (st ? ' - ' + st : '') + ' (Opposite Direction)', 'Site: Property Access (Street Scene)', 1);
-  if (!eo) {
+  const UR = multiU(d) ? unitRooms(c) : null;
+  if (!eo && UR) {
+    /* 2-4 units: each unit gets its own boxes (Unit 1 Kitchen, Unit 1 Bedroom 1 ...) from the room labels inside it on the sketch, or from the Units tab */
+    UR.forEach((u, j) => {
+      const P = 'Unit ' + (j + 1) + ' ', sec = PSEC.int + ' · Unit ' + (j + 1), cu = t => u.labs.filter(x => x.toLowerCase() === t).length, one = (k, t, a, r) => add(P + k, P.toUpperCase() + t.toUpperCase(), P + a, sec, r);
+      if (cu('living') || !u.sk) one('Living room', 'LIVING ROOM', 'Living Room', 1);
+      if (cu('family')) one('Family room', 'FAMILY ROOM', 'Family Room', 1);
+      if (cu('dining')) one('Dining room', 'DINING ROOM', 'Dining Room', 1);
+      const kit = u.sk ? cu('kitchen') : 1; for (let i = 1; i <= kit; i++) one(i > 1 ? 'Kitchen ' + i : 'Kitchen', 'KITCHEN', 'Kitchen' + (kit > 1 ? ' ' + i : ''), 1);
+      if (cu('nook')) one('Nook', 'NOOK', 'Nook', 0);
+      const pri = cu('primary bed') > 0, beds = cu('bedroom') + cu('primary bed');
+      for (let i = 1; i <= beds; i++) { const pr = pri && i === 1; one('Bedroom ' + i, pr ? 'PRIMARY BEDROOM' : 'BEDROOM', pr ? 'Primary Bedroom' : 'Bedroom ' + i, 1); }
+      for (let i = 1, n = cu('bath'); i <= n; i++) one('Bath ' + i, 'BATH', 'Bathroom ' + i, 1);
+      for (let i = 1, n = cu('half bath'); i <= n; i++) one('Half bath ' + i, '1/2 BATH', 'Half Bath' + (n > 1 ? ' ' + i : ''), 1);
+      for (const r of ['Laundry', 'Office', 'Den', 'Bonus', 'Foyer', 'Utility', 'Storage']) if (cu(r.toLowerCase())) { const n = r === 'Bonus' ? 'Bonus Room' : r; one(r, n, n, 0); }
+      for (const n of new Set(u.labs)) if (!PH_KNOWN.has(n.toLowerCase()) && !PH_SKIP.has(n.toLowerCase())) one('Room: ' + n, n, n, 0);
+      one('Smoke detector', 'SMOKE DETECTOR', 'Smoke Detector', 1); one('CO detector', 'CO DETECTOR', 'Carbon Monoxide Detector', 1);
+    });
+    if (hasBsmt(d) || sh.some(x => x.level === 'Bsmt')) add('Basement', 'BASEMENT', 'Below-Grade Area', PSEC.int, 1);
+  } else if (!eo) {
     /* once rooms are labeled on the sketch, the sketch decides the interior photos and every labeled room is required */
     const sk = skRooms(c).any, need = n => sk ? n > 0 : true;
     if (need(cnt('Living'))) add('Living room', 'LIVING ROOM', 'Living Room', PSEC.int, 1);
@@ -1024,10 +1072,9 @@ function SHOTS(c) {
     /* recent updates: the agencies want examples of updates when there are any */
     const upd = u36 ? ['kbK', 'kbF', 'kbH'].some(g => (d[g] || []).some(x => x && x.us && x.us !== 'Not Updated')) || ['Fully Updated', 'Significantly Updated', 'Moderately Updated'].includes(d.flrUpd) : ['Updated', 'Remodeled'].includes(d.kit26) || ['Updated', 'Remodeled'].includes(d.bath26);
     if (upd) add('Updates', 'Recent Updates', 'Recent Updates', PSEC.int, 1);
-    add('Smoke detector', 'SMOKE DETECTOR', 'Smoke Detector', PSEC.sup, 1);
-    add('CO detector', 'CO DETECTOR', 'Carbon Monoxide Detector', PSEC.sup, 1);
+    if (!UR) { add('Smoke detector', 'SMOKE DETECTOR', 'Smoke Detector', PSEC.sup, 1); add('CO detector', 'CO DETECTOR', 'Carbon Monoxide Detector', PSEC.sup, 1); }
     add('Water heater', 'WATER HEATER', 'Water Heater', PSEC.dis, 1);
-    out[out.length - 3].h = 'Each bedroom, the hallway outside them, and every level'; out[out.length - 2].h = 'Outside the sleeping areas and on every level'; out[out.length - 1].h = 'Show both straps, or the tankless unit';
+    for (const o of out) o.h = /Smoke detector$/.test(o.k) ? 'Each bedroom, the hallway outside them, and every level' : /CO detector$/.test(o.k) ? 'Outside the sleeping areas and on every level' : o.k === 'Water heater' ? 'Show both straps, or the tankless unit' : o.h;
     if (items.has('Furnace')) add('Furnace', 'FURNACE', 'Heating System', PSEC.ext);
   }
   const pool = (u36 ? am('amWat').includes('Inground Pool') : d.pool && d.pool !== 'None') || kinds.has('Pool') || items.has('Pool');
@@ -1062,6 +1109,17 @@ function SHOTS(c) {
   if (defect) out[out.length - 1].h = 'One of each defect or repair item';
   add('Other', 'OTHER', 'Other', PSEC.sup);
   return out;
+}
+/* 2-4 units: the room labels inside each area named Unit 1-4 on the sketch; a unit with none falls back to its Units tab counts */
+function unitRooms(c) {
+  const d = c.d, n = Math.min(4, Math.max(2, d.units || 2)), S = c.sketch || {}, num = x => +((x.name || '').match(/^\s*unit\s*(\d)/i) || [])[1];
+  const sh = (S.shapes || []).filter(x => x.closed && x.walls.length && num(x));
+  return Array.from({length: n}, (_, j) => {
+    const mine = sh.filter(x => num(x) === j + 1), u = (d.u || [])[j] || {};
+    const labs = (S.labels || []).filter(L => !L.note && mine.some(x => x.level === L.level && (x.bld || 'b1') === (L.bld || 'b1') && inPoly(L.x, L.y, skPoly(x)))).map(L => L.t);
+    if (labs.some(x => !PH_SKIP.has(x.toLowerCase()))) return {labs, sk: true};
+    return {labs: ['Living', 'Kitchen', ...Array(Math.max(1, u.beds || 0)).fill('Bedroom'), ...Array(Math.max(1, u.fb || 0)).fill('Bath'), ...Array(u.hb || 0).fill('Half bath')], sk: false};
+  });
 }
 /* interior rooms labeled on the sketch (room labels plus named interior-wall rooms) */
 function skRooms(c) {
@@ -2158,8 +2216,8 @@ function glaView() { return sketchView(); }
 function photoView(miss) {
   const az = isAz(), list = SHOTS(cur), keys = new Set(list.map(x => x.k));
   for (const p of pics) if (!keys.has(p.label)) { keys.add(p.label); list.push({k: p.label, t: p.label, a: p.label, s: p.sec || PSEC.sup}); }
-  const grp = k => /^(Front|Rear|Left side|Right side|Street|Street 2)$/.test(k) ? 0 : /^(Smoke detector|CO detector|Water heater)$/.test(k) ? 2 : /^ADU/.test(k) ? 4 : /^(Damage|Other|Floor plan)$/.test(k) ? 5 : /^(Garage|Carport|Driveway|Parking Garage|Common Carport|Open Lot|Shared Driveway|Other parking)$/.test(k) ? 6 : /^(Living room|Family room|Dining room|Kitchen|Nook|Bedroom |Bath |Half bath |Laundry|Office|Den|Bonus|Foyer|Utility|Storage|Room: |Area: |Basement|Attic|Fireplace)/.test(k) ? 1 : 3;
-  const GN = ['Exterior and street', 'Interior (rooms and areas on the sketch)', 'Smoke, CO and water heater', 'Amenities and outdoor', 'ADU', 'Deficiencies and other', 'Garage and parking'], ORDER = [0, 1, 2, 3, 6, 4, 5];
+  const grp = k => /^Unit [1-4] /.test(k) ? 6 + +k[5] : /^(Front|Rear|Left side|Right side|Street|Street 2)$/.test(k) ? 0 : /^(Smoke detector|CO detector|Water heater)$/.test(k) ? 2 : /^ADU/.test(k) ? 4 : /^(Damage|Other|Floor plan)$/.test(k) ? 5 : /^(Garage|Carport|Driveway|Parking Garage|Common Carport|Open Lot|Shared Driveway|Other parking)$/.test(k) ? 6 : /^(Living room|Family room|Dining room|Kitchen|Nook|Bedroom |Bath |Half bath |Laundry|Office|Den|Bonus|Foyer|Utility|Storage|Room: |Area: |Basement|Attic|Fireplace)/.test(k) ? 1 : 3;
+  const GN = ['Exterior and street', multiU(cur.d) ? 'Other interior and areas on the sketch' : 'Interior (rooms and areas on the sketch)', multiU(cur.d) ? 'Water heater' : 'Smoke, CO and water heater', 'Amenities and outdoor', 'ADU', 'Deficiencies and other', 'Garage and parking', 'Unit 1', 'Unit 2', 'Unit 3', 'Unit 4'], ORDER = [0, 7, 8, 9, 10, 1, 2, 3, 6, 4, 5];
   const box = sl => {
     const mine = pics.filter(p => p.label === sl.k), m = miss.has('ph:' + sl.k);
     return `<div class="shot ${mine.length ? 'has' : ''} ${m ? 'miss' : ''}"><b>${esc(capOf(sl, az))}</b><small>${esc((sl.h ? sl.h + '. ' : '') + (az ? sl.s : sl.req ? 'Required' : 'Optional'))}</small><div class="thumbs">${mine.map(p => `<span><img alt="Tap to move" data-movp="${esc(p.id)}" src="${thumb(p)}"><button data-delp="${esc(p.id)}" aria-label="Delete photo">✕</button><button class="rot" data-rotp="${esc(p.id)}" aria-label="Turn photo">↻</button>${p.q ? `<em class="qb">${esc(p.q)}</em>` : ''}</span>`).join('')}</div>

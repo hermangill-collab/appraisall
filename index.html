@@ -29,7 +29,7 @@ header{position:sticky;top:0;z-index:5;background:linear-gradient(180deg,#1d2024
 .hrow{display:flex;align-items:center;gap:10px}
 .brand{font-weight:800;font-size:22px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}.bmark{width:34px;height:34px;border-radius:9px;box-shadow:0 0 0 2px rgba(255,255,255,.35)}
 .hsub{font-size:14px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
-.fsel{font:inherit;font-size:13px;font-weight:700;color:#0b0c0d;background:linear-gradient(180deg,#f2f4f6,#c9ced3);border:0;border-radius:99px;padding:4px 10px;max-width:42vw;appearance:auto}
+.fsel{font:inherit;font-size:16px;font-weight:700;color:#0b0c0d;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%230b0c0d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center/10px 6px,linear-gradient(180deg,#f2f4f6,#c9ced3);border:0;border-radius:99px;padding:4px 26px 4px 12px;max-width:44vw;-webkit-appearance:none;appearance:none;text-overflow:ellipsis}
 .save{font-size:13px;background:rgba(255,255,255,.18);border-radius:99px;padding:3px 10px;white-space:nowrap}
 .ib{background:rgba(255,255,255,.2);border:0;color:#fff;border-radius:12px;min-width:44px;height:40px;font-weight:700;padding:0 12px}
 .tabs{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;margin:10px -14px 0;padding:0 14px 2px;scrollbar-width:none}
@@ -373,6 +373,45 @@ body.skfull .sk-fold{display:block;position:absolute;right:8px;bottom:8px;z-inde
 .lihint{margin:6px 2px 0}.gone{margin-top:18px;border-top:1px solid var(--line);padding-top:10px}.gone summary{font-weight:800;cursor:pointer;padding:6px 0}
 .gonerow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.gonerow small{display:block;color:var(--mut)}
 .qt .qmic.on{background:#b0103a;color:#fff;border-color:#b0103a}.lidel.sure{background:#b0103a;color:#fff;border-color:#b0103a}
+</style>
+<style>
+/* iPhone: no double-tap zoom when tapping chips, tabs or keys quickly (pinch zoom still works) */
+button,label,select,input,textarea,a,summary{touch-action:manipulation}
+/* phones: in Draw the whole keypad (with Close shape) and every tool stay on screen, upright or turned sideways */
+@media (max-width:599px){
+  body.skfull .skx .sk-top .sp{display:none}
+  body.skfull .skx select.skp{min-width:88px}
+  body.skfull .sk-side{height:min(52dvh,318px);gap:6px}
+  body.skfull .sk-disp small{font-size:12px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  body.skfull .sk-disp button{min-height:34px}
+  body.skfull .kp button{min-height:36px}
+  body.skfull .kp.ex{margin-top:0}
+  body.skfull .kp.ex>button,body.skfull .kp.ex>.mv,body.skfull .kp.ex>[data-skx=close]{min-height:38px;font-size:12px;line-height:1.1}
+}
+@media (max-width:599px) and (max-height:700px){
+  body.skfull .kp button{min-height:32px}
+  body.skfull .kp.ex>button,body.skfull .kp.ex>.mv,body.skfull .kp.ex>[data-skx=close]{min-height:34px}
+}
+@media (max-height:520px) and (min-width:600px){
+  body.skfull #skBox{gap:4px}
+  body.skfull .skx .sk-top .tb,body.skfull .skx select.skp{min-height:36px}
+  body.skfull .sk-main{grid-template-columns:96px minmax(0,1fr) clamp(250px,34vw,330px);gap:5px}
+  body.skfull #skBox.skhide .sk-main{grid-template-columns:96px minmax(0,1fr)}
+  body.skfull .sk-rail{grid-template-columns:1fr 1fr;gap:3px}
+  body.skfull .sk-rail button{padding:3px 0 2px;font-size:9px}
+  body.skfull .sk-rail svg{width:17px;height:17px}
+  body.skfull .sk-side{gap:5px}
+  body.skfull .sk-disp{padding:2px 4px 2px 10px}
+  body.skfull .sk-disp small{display:none}
+  body.skfull .sk-disp button{min-height:32px}
+  body.skfull .kp2{gap:5px}
+  body.skfull .kp{gap:4px}
+  body.skfull .kp button{min-height:0;height:min(40px,calc((100dvh - 160px) / 6.3));font-size:17px}
+  body.skfull .kp.dir button{height:auto}
+  body.skfull .kp.ex{margin-top:0}
+  body.skfull .kp.ex>button,body.skfull .kp.ex>.mv,body.skfull .kp.ex>[data-skx=close]{min-height:0;height:34px;font-size:12px;line-height:1.1}
+  body.skfull .sk-hint{font-size:11px;max-width:52%}
+}
 </style>
 <footer id="foot" hidden><button id="prev">Back</button><button id="next">Next</button></footer>
 <div id="cam" hidden><video id="camV" playsinline autoplay muted></video><img id="camLast" alt="">

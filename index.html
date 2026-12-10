@@ -1102,7 +1102,7 @@ async function saveNow() { if (!cur) return; clearTimeout(saveT); try { await tx
 addEventListener('pagehide', saveNow); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
 function save() {
   cur.updated = Date.now();
-  try { const ks = SHOTS(cur).map(x => x.k); if (save.id === cur.id && save.ks) { const nw = SHOTS(cur).filter(x => !save.ks.includes(x.k)); if (nw.length && document.querySelector('#skCan')) { toast.add = {msg: 'Added to Photos: ' + nw.map(x => capOf(x, isAz())).join(', '), until: Date.now() + 3500}; setTimeout(() => toast(''), 40); } } save.ks = ks; save.id = cur.id; } catch (e) {}
+  try { const typing = document.activeElement && document.activeElement.id === 'skNameIn'; /* while an area's name is being typed, wait: one message for the finished name, not one per letter */ const ks = typing && save.id === cur.id ? save.ks : SHOTS(cur).map(x => x.k); if (!typing && save.id === cur.id && save.ks) { const nw = SHOTS(cur).filter(x => !save.ks.includes(x.k)); if (nw.length && document.querySelector('#skCan')) { toast.add = {msg: 'Added to Photos: ' + nw.map(x => capOf(x, isAz())).join(', '), until: Date.now() + 3500}; setTimeout(() => toast(''), 40); } } save.ks = ks; save.id = cur.id; } catch (e) {}
   $('#save').textContent = 'Saving…';
   clearTimeout(saveT);
   const c = cur; saveT = setTimeout(async () => { try { await tx('insp', 'readwrite', s => s.put(c)); $('#save').textContent = 'Saved'; } catch (e) { $('#save').textContent = 'Not saved!'; } }, 120);
@@ -1979,6 +1979,7 @@ function skBind() {
     if (id === 'skBldSel') { skCurPt = null; skBld = v; const f = S.shapes.find(s => (s.bld || 'b1') === v); skFloor = f ? f.level : '1st'; S.act = -1; skSel = null; skView = null; e.target.blur(); return skDraw(); }
     if (id === 'skFloorSel') { skCurPt = null; skFloor = v; S.act = -1; skSel = null; skIt = -1; e.target.blur(); return skDraw(); }
     if (id === 'skMeasSel') { S.measure = v; save(); return skDraw(); }
+    if (id === 'skNameIn') { save(); return; }
     if (id === 'skItW' || id === 'skItH') { const it = skItOk(), L = parseLen(v); if (!it) return; if (!(L >= 0.5 && L <= 300)) { toast('Type the size in feet, like 16 or 16\'6"'); return skDraw(); } skSnap(); it[id === 'skItW' ? 'w' : 'h'] = r2(L); e.target.value = ft(L); save(); return skCanvas(); }
     if (!a) return;
     skSnap();

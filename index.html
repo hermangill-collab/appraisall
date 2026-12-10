@@ -2698,13 +2698,23 @@ let camStream = null, camKey = null, camSec = '';
 /* .5x: the phone's ultra-wide lens (listed by the camera once it's allowed), or the camera's own zoom where it goes below 1; the last choice is kept */
 let camWide = (() => { try { return localStorage.getItem('appraisall-cam-wide') === '1'; } catch (e) { return false; } })(), camWideId = undefined, camZoom = null;
 const CAMV = {width: {ideal: 2560}, height: {ideal: 1920}};
+const CAMD = {audio: false, video: {facingMode: {ideal: 'environment'}, ...CAMV}};
+const camIsBackWide = x => x.kind === 'videoinput' && /ultra ?wide/i.test(x.label) && /\b(back|rear)\b/i.test(x.label) && !/front|facetime|user|selfie/i.test(x.label);
+async function camWideOpen() {
+  const w = await navigator.mediaDevices.getUserMedia({audio: false, video: {deviceId: {exact: camWideId}, ...CAMV}});
+  let fm = ''; try { fm = w.getVideoTracks()[0].getSettings().facingMode || ''; } catch (e) {}
+  if (fm !== 'user') return w;
+  for (const x of w.getTracks()) x.stop();
+  camWideId = null; camWide = false; try { localStorage.setItem('appraisall-cam-wide', '0'); } catch (e) {}
+  toast('That was the front camera. Back to 1x'); return null;
+}
 async function camGet() {
-  if (camWide && camWideId) return navigator.mediaDevices.getUserMedia({audio: false, video: {deviceId: {exact: camWideId}, ...CAMV}});
-  const s = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}, ...CAMV}});
-  if (camWideId === undefined) { camWideId = null; try { const d = (await navigator.mediaDevices.enumerateDevices()).find(x => x.kind === 'videoinput' && /ultra ?wide/i.test(x.label)); if (d) camWideId = d.deviceId; } catch (e) {} }
+  if (camWide && camWideId) { const w = await camWideOpen(); if (w) return w; }
+  const s = await navigator.mediaDevices.getUserMedia(CAMD);
+  if (camWideId === undefined) { camWideId = null; try { const d = (await navigator.mediaDevices.enumerateDevices()).find(camIsBackWide); if (d) camWideId = d.deviceId; } catch (e) {} }
   const t = s.getVideoTracks()[0]; let cap = {}; try { cap = (t.getCapabilities && t.getCapabilities()) || {}; } catch (e) {}
   camZoom = !camWideId && cap.zoom && cap.zoom.min <= 0.6 ? cap.zoom : null;
-  if (camWide && camWideId) { for (const x of s.getTracks()) x.stop(); return navigator.mediaDevices.getUserMedia({audio: false, video: {deviceId: {exact: camWideId}, ...CAMV}}); }
+  if (camWide && camWideId) { for (const x of s.getTracks()) x.stop(); const w = await camWideOpen(); return w || navigator.mediaDevices.getUserMedia(CAMD); }
   if (camWide && camZoom) { try { await t.applyConstraints({advanced: [{zoom: Math.max(camZoom.min, 0.5)}]}); } catch (e) {} }
   return s;
 }
@@ -2714,7 +2724,7 @@ async function camSetWide(w) {
   const t = camStream && camStream.getVideoTracks()[0];
   if (camZoom && t) { try { await t.applyConstraints({advanced: [{zoom: w ? Math.max(camZoom.min, 0.5) : 1}]}); } catch (e) {} return; }
   if (camStream) for (const x of camStream.getTracks()) x.stop();
-  try { camStream = await camGet(); const v = $('#camV'); v.srcObject = camStream; await v.play().catch(() => {}); } catch (e) { toast('That lens did not open. Back to 1x'); camWide = false; camZoomUI(); try { camStream = await camGet(); $('#camV').srcObject = camStream; } catch (x) {} }
+  try { camStream = await camGet(); camZoomUI(); const v = $('#camV'); v.srcObject = camStream; await v.play().catch(() => {}); } catch (e) { toast('That lens did not open. Back to 1x'); camWide = false; camZoomUI(); try { camStream = await camGet(); $('#camV').srcObject = camStream; } catch (x) {} }
 }
 async function camOpen(key, sec) {
   camKey = key; camSec = sec || ''; const box = $('#cam'); box.hidden = false; box.classList.remove('err'); document.body.style.overflow = 'hidden'; camLabel();

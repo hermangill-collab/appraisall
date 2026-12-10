@@ -183,6 +183,7 @@ footer #next{background:var(--em);border-color:var(--em);color:var(--on-em);flex
 .mkb{display:flex;gap:10px}.mkb button{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:12px;padding:10px 18px;font-weight:800;font-size:15px}.mkb .pri{background:linear-gradient(180deg,#f2f4f6,#c9ced3);color:#0b0c0d}
 .dirl{display:inline-block;margin:-4px 0 16px;font-weight:700;color:var(--ink)}
 .precard{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--em);border-radius:14px;padding:10px 12px;margin:0 0 14px;font-size:14px;line-height:1.4}.precard b{display:block;margin-bottom:4px}.precard small{display:block;margin-top:6px;color:var(--mut, #777)}.bkb button.alt{background:none;color:var(--ink);border:1px solid var(--line)}.jobcard{border-color:var(--em);flex-direction:column;align-items:stretch}.jobcard .bkb{flex-direction:row}.jobcard .bkb>*{flex:1}.finfo:has(.precard){background:none;border:0;padding:0}
+.inb{margin:-6px 2px 14px;font-size:13px}.inb.bad{color:light-dark(#a3122a,#ff8a9e)}.lnk{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--ink);text-decoration:underline;cursor:pointer}.inbset{flex-direction:column;align-items:stretch;border-color:var(--em)}.inbset .bkb{flex-direction:row}.inbset .bkb>*{flex:1}.inbl{display:block;margin-top:8px;font-size:13px;font-weight:700}.inbl input{display:block;width:100%;margin-top:3px;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 .pastej{display:block;width:100%;margin:-4px 0 14px;background:none;border:1px dashed var(--line);border-radius:14px;padding:10px;color:var(--ink);font-weight:700;font-size:15px}
 .bk{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 14px}
 .bk.due{border-color:#e98aa3;background:var(--pink)}
@@ -2112,12 +2113,15 @@ async function showList() {
   list = every.filter(c => !c.deleted); const gone = every.filter(c => c.deleted && Date.now() - c.deleted <= MONTH);
   $('#home').hidden = true; $('#tabs').hidden = true; $('#foot').hidden = true;
   $('#hsub').textContent = ''; $('#brand').hidden = false;
-  $('#view').innerHTML = `<button class="big" id="new">+ New inspection</button><button class="pastej" id="pasteJob">Paste a job from Claude</button>` + (list.length || lastBk() ? backupBar(list) : `<div class="bk"><div><b>Moving from another phone?</b><small>Restore a backup file to bring your inspections over.</small></div><div class="bkb"><label>Restore<input type="file" accept=".zip,.json,application/zip,application/json" id="bkFile"></label></div></div>`) +
-    (list.length ? list.map(c => `<div class="lirow"><button class="li" data-id="${esc(c.id)}"><div><b>${esc(c.d.address || 'No address yet')}</b><small>${esc([c.d.city, c.d.inspDate, c.d.form].filter(Boolean).join(' · '))}</small></div><span class="pill ${c.status === 'Complete' ? 'done' : ''}">${esc(c.status)}</span></button><button class="licopy" data-copy="${esc(c.id)}" aria-label="New job from ${esc(c.d.address || 'this inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button class="lidel" data-del="${esc(c.id)}" aria-label="Delete ${esc(c.d.address || 'inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join('')
+  $('#view').innerHTML = `<button class="big" id="new">+ New inspection</button><button class="pastej" id="pasteJob">Paste a job from Claude</button>` + inboxBar() + (list.length || lastBk() ? backupBar(list) : `<div class="bk"><div><b>Moving from another phone?</b><small>Restore a backup file to bring your inspections over.</small></div><div class="bkb"><label>Restore<input type="file" accept=".zip,.json,application/zip,application/json" id="bkFile"></label></div></div>`) +
+    (list.length ? list.map(c => `<div class="lirow"><button class="li" data-id="${esc(c.id)}"><div><b>${esc(c.d.address || 'No address yet')}</b><small>${esc([c.d.city, c.d.inspDate, c.d.form, c.d.jobId ? 'from Claude' : ''].filter(Boolean).join(' · '))}</small></div><span class="pill ${c.status === 'Complete' ? 'done' : ''}">${esc(c.status)}</span></button><button class="licopy" data-copy="${esc(c.id)}" aria-label="New job from ${esc(c.d.address || 'this inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button class="lidel" data-del="${esc(c.id)}" aria-label="Delete ${esc(c.d.address || 'inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join('')
       : `<div class="empty">No inspections yet. Everything you enter stays on this phone, even with no signal, until you send it.</div>`) +
     (list.length ? '<p class="note lihint">Tip: the copy button starts a new job with the site, project, exterior and heating answers from that one: handy for another unit in the same building or a house in the same tract.</p>' : '') +
     (gone.length ? `<details class="gone"><summary>Recently deleted (${gone.length})</summary><p class="note">Kept for 30 days, then removed for good.</p>${gone.map(c => `<div class="gonerow"><div><b>${esc(c.d.address || 'No address yet')}</b><small>Deleted ${esc(new Date(c.deleted).toLocaleDateString([], {month: 'short', day: 'numeric'}))}</small></div><button class="chip" data-undel="${esc(c.id)}">Restore</button></div>`).join('')}</details>` : '');
   const bn = $('#bkNow'); if (bn) bn.onclick = backupAll;
+  const ibs = $('#inboxSet'); if (ibs) ibs.onclick = inboxSetup;
+  const ibn = $('#inboxNow'); if (ibn) ibn.onclick = async () => { ibn.textContent = 'Checking…'; const n = await inboxTick(true), c = lsGet(INBOX, {}); if (!c.err && !n) toast('No new jobs'); };
+  if (!showList.quiet) setTimeout(() => inboxTick(), 300);
   $('#pasteJob').onclick = async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) {} if (!/AppraisALL|#job=/.test(t || '')) t = prompt('Paste the job link or text Claude gave you') || ''; if (t.trim()) importJob(t); };
   const bs = $('#bkSave'); if (bs) bs.onclick = bkSave;
   const bf = $('#bkFile'); if (bf) bf.onchange = () => { if (bf.files[0]) restoreFrom(bf.files[0]); };
@@ -2917,20 +2921,82 @@ function jobParse(t) {
   if (j.app !== 'AppraisALL' || !j.answers || typeof j.answers !== 'object') throw 0;
   return j;
 }
-async function importJob(t) {
-  let j; try { j = jobParse(t); } catch (e) { return toast('That isn\'t an AppraisALL job. Ask Claude for the job link again'); }
+/* puts a job in: the same job (jobId) again fills only blank answers and keeps yours */
+async function jobMerge(j) {
   const pre = Array.isArray(j.pre) ? j.pre.map(String).slice(0, 40) : null, id = j.jobId ? String(j.jobId) : '';
   const have = id ? (await all('insp')).find(c => !c.deleted && c.d.jobId === id) : null;
   if (have) {
     let n = 0; for (const [k, v] of Object.entries(j.answers)) if (empty(have.d[k]) && !empty(v)) { have.d[k] = v; n++; }
-    if (pre) have.d.pre = pre; have.updated = Date.now();
-    await tx('insp', 'readwrite', st => st.put(have)); cur = have; list = (await all('insp')).filter(c => !c.deleted); openInsp(have.id);
-    return toast('This job is already on this phone' + (n ? '. Filled ' + n + ' blank answer' + (n > 1 ? 's' : '') + ' from the new link' : '. Your answers were kept'));
+    if (pre) have.d.pre = pre; if (n || pre) have.updated = Date.now();
+    await tx('insp', 'readwrite', st => st.put(have)); return {c: have, created: false, n};
   }
   const c = blank(); Object.assign(c.d, j.answers); if (j.answers.form) { formChanged(c.d); Object.assign(c.d, j.answers); }
-  if (pre) c.d.pre = pre; if (id) c.d.jobId = id;
-  await tx('insp', 'readwrite', st => st.put(c)); cur = c; list = (await all('insp')).filter(c => !c.deleted); openInsp(c.id); toast('Job started: ' + (c.d.address || 'new inspection') + '. Check each tab and fix anything that\'s different');
+  if (pre) c.d.pre = pre; if (id) c.d.jobId = id; if (j.inbox) c.d.fromInbox = 1;
+  await tx('insp', 'readwrite', st => st.put(c)); return {c, created: true, n: 0};
 }
+async function importJob(t) {
+  let j; try { j = jobParse(t); } catch (e) { return toast('That isn\'t an AppraisALL job. Ask Claude for the job link again'); }
+  const r = await jobMerge(j); cur = r.c; list = (await all('insp')).filter(c => !c.deleted); openInsp(r.c.id);
+  toast(r.created ? 'Job started: ' + (r.c.d.address || 'new inspection') + '. Check each tab and fix anything that\'s different' : 'This job is already on this phone' + (r.n ? '. Filled ' + r.n + ' blank answer' + (r.n > 1 ? 's' : '') + ' from the new link' : '. Your answers were kept'));
+}
+/* ---------- job inbox: each pre-input Claude makes lands in a private GitHub repository; the app checks it and adds new jobs by itself ---------- */
+const INBOX = 'appraisall-inbox', INBOX_SEEN = 'appraisall-inbox-seen', INBOX_REPO = 'hermangill-collab/appraisall-jobs';
+const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+let inboxBusy = false, inboxLast = 0;
+async function ghGet(cfg, path) {
+  const r = await fetch('https://api.github.com/repos/' + cfg.repo + (path ? '/contents/' + path : ''), {headers: {Authorization: 'Bearer ' + cfg.key, Accept: 'application/vnd.github+json'}, cache: 'no-store'});
+  if (!r.ok) { const e = new Error('GitHub ' + r.status); e.status = r.status; throw e; }
+  return r.json();
+}
+const b64text = x => { const bin = atob(String(x).replace(/\s/g, '')), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); };
+/* returns how many new jobs came in, or null when it didn't check */
+async function inboxSync(force) {
+  const cfg = lsGet(INBOX, null); if (!cfg || !cfg.key || inboxBusy || (!force && Date.now() - inboxLast < 60000) || (!force && navigator.onLine === false)) return null;
+  inboxBusy = true; inboxLast = Date.now(); let n = 0;
+  try {
+    let files; try { files = await ghGet(cfg, 'jobs'); } catch (e) { if (e.status !== 404) throw e; await ghGet(cfg, ''); files = []; }
+    const seen = lsGet(INBOX_SEEN, {});
+    for (const f of (Array.isArray(files) ? files : []).filter(f => f.type === 'file' && /\.json$/i.test(f.name))) {
+      if (seen[f.path] === f.sha) continue;
+      try { const j = jobParse(b64text((await ghGet(cfg, f.path)).content)); j.inbox = 1; const d = Date.parse(j.answers.inspDate || ''); if (!(d && Date.now() - d > 21 * 864e5)) { const r = await jobMerge(j); if (r.created) n++; } } catch (e) { if (e && e.status) throw e; }
+      seen[f.path] = f.sha;
+    }
+    lsSet(INBOX_SEEN, seen); cfg.last = Date.now(); cfg.err = ''; lsSet(INBOX, cfg); return n;
+  } catch (e) { cfg.err = e.status === 401 || e.status === 403 ? 'key' : e.status === 404 ? 'repo' : 'net'; lsSet(INBOX, cfg); return -1; }
+  finally { inboxBusy = false; }
+}
+async function inboxTick(force) {
+  const n = await inboxSync(force); if (n === null || cur) return n;
+  if (n > 0) toast(n + ' new job' + (n > 1 ? 's' : '') + ' from Claude');
+  showList.quiet = true; try { await showList(); } finally { showList.quiet = false; } return n;
+}
+function inboxBar() {
+  const cfg = lsGet(INBOX, null);
+  if (!cfg || !cfg.key) return '<p class="note inb"><button class="lnk" id="inboxSet">Set up the job inbox</button>: your pre-inputs from Claude show up here by themselves.</p>';
+  const when = cfg.last ? new Date(cfg.last).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) : '';
+  const st = cfg.err === 'key' ? 'the key isn\'t working' : cfg.err === 'repo' ? 'can\'t find the jobs repository' : cfg.err === 'net' ? 'no connection' + (when ? ', last checked ' + when : '') : when ? 'checked ' + when : 'not checked yet';
+  return `<p class="note inb${cfg.err === 'key' || cfg.err === 'repo' ? ' bad' : ''}">Job inbox: ${esc(st)} · <button class="lnk" id="inboxNow">Check now</button> · <button class="lnk" id="inboxSet">Settings</button></p>`;
+}
+function inboxSetup() {
+  const cfg = lsGet(INBOX, {repo: INBOX_REPO, key: ''});
+  const el = document.createElement('div'); el.className = 'bk inbset';
+  el.innerHTML = `<div><b>Job inbox</b><small>Paste the read-only GitHub key you made for ${esc(cfg.repo || INBOX_REPO)}. It stays on this phone and only lets AppraisALL read your jobs.</small>
+    <label class="inbl">Repository<input id="inbRepo" value="${esc(cfg.repo || INBOX_REPO)}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label class="inbl">Key<input id="inbKey" type="password" value="${esc(cfg.key || '')}" placeholder="github_pat_…" autocapitalize="off" autocorrect="off" spellcheck="false"></label></div>
+    <div class="bkb"><button id="inbSave">Save and check</button>${cfg.key ? '<button id="inbOff" class="alt">Turn off</button>' : ''}</div>`;
+  const old = $('.inbset'); if (old) old.remove();
+  $('#view').prepend(el); $('#inbKey').focus();
+  $('#inbSave').onclick = async () => {
+    const key = $('#inbKey').value.trim(), repo = $('#inbRepo').value.trim().replace(/^https:\/\/github\.com\//, '').replace(/\/$/, '');
+    if (!key || !/^[\w.-]+\/[\w.-]+$/.test(repo)) return toast('Paste the key, and the repository as owner/name');
+    lsSet(INBOX, {repo, key}); if (repo !== cfg.repo) lsSet(INBOX_SEEN, {});
+    const n = await inboxTick(true), c = lsGet(INBOX, {});
+    toast(c.err === 'key' ? 'GitHub didn\'t accept that key. Check it has Contents: Read for ' + repo : c.err === 'repo' ? 'That key can\'t see ' + repo : c.err === 'net' ? 'Saved. No connection right now; it will check when you\'re online' : 'Job inbox on' + (n > 0 ? ': ' + n + ' new job' + (n > 1 ? 's' : '') : '. No new jobs right now'));
+  };
+  const off = $('#inbOff'); if (off) off.onclick = () => { try { localStorage.removeItem(INBOX); } catch (e) {} showList(); toast('Job inbox off'); };
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !cur && idb) inboxTick(); });
 /* a job link from Claude (#job=…): the Home Screen app takes it straight in. In a browser tab, ask: on iPhone the Home Screen app keeps its own inspections, apart from Safari's */
 const JOB_LINK = /^#job=/.test(location.hash) ? location.hash : '';
 if (JOB_LINK) try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}

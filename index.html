@@ -443,6 +443,21 @@ body.skfull .toast{bottom:auto!important;top:calc(56px + env(safe-area-inset-top
   body.skfull .sk-rail button{padding:4px 0 3px;font-size:9.5px}
   body.skfull .sk-rail svg{width:18px;height:18px}
 }
+/* short and sideways (a narrow window, Split View, or an app box): the drawing beside a thin panel, not squeezed under it */
+@media (max-width:699px) and (orientation:landscape){
+  body.skfull .sk-main{grid-template-columns:50px minmax(0,1fr) clamp(172px,33vw,226px);grid-template-rows:minmax(0,1fr);grid-template-areas:"rail stage side";gap:5px}
+  body.skfull #skBox.skhide .sk-main{grid-template-columns:50px minmax(0,1fr);grid-template-areas:"rail stage"}
+  body.skfull .sk-rail{grid-template-columns:1fr;align-content:start;overflow-y:auto;min-height:0;gap:2px}
+  body.skfull .sk-rail button{padding:2px 0 1px;font-size:8.5px}
+  body.skfull .sk-rail svg{width:16px;height:16px}
+  body.skfull .sk-side{height:100%;max-height:none;min-height:0;overflow-y:auto;gap:4px}
+  body.skfull .sk-side .row2,body.skfull .sk-side .sk-props,body.skfull .sk-side .sk-props .row{grid-template-columns:minmax(0,1fr)}
+  body.skfull .sk-side .sk-props>*{grid-column:1/-1}
+  body.skfull .sk-disp b{font-size:18px}
+  body.skfull .kp button,body.skfull .kp.dir button{min-height:0;height:min(34px,calc((100dvh - 120px) / 8))}
+  body.skfull .sk-hint{font-size:11px;max-width:60%}
+  body.skfull .sk-glab,body.skfull .sk-fold{font-size:12px;min-height:30px;padding:4px 8px}
+}
 /* sideways: keep clear of a notch at the side, but where the status bar already takes the top (fold-out phones, iPads) the sides are free,
    and the bottom edge only needs room for the home bar */
 @media (orientation:landscape){

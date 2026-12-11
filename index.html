@@ -1742,7 +1742,7 @@ function skAskFor(a, info) {
   skAsk = {id: a.id, inside, par: par ? par.kind : '', alt: info && info.alt, base: info ? info.base : 0, drawn: info && info.drawn, cur: info && info.walls};
 }
 const ASKIN = ['Room (inside living area)', 'Finished area (nonstandard)', 'Unfinished area', 'Attached garage', 'Built-in garage', 'Attached carport', 'Built-in carport', 'Porch', 'Portico', 'Patio', 'Deck', 'Balcony', 'Opening to floor below', 'Other'],
-  ASKOUT = ['Finished area', 'Finished area (nonstandard)', 'Noncontinuous finished area', 'Unfinished area', 'Attached garage', 'Detached garage', 'Attached carport', 'Detached carport', 'Porch', 'Portico', 'Patio', 'Deck', 'Balcony', 'ADU', 'Other'];
+  ASKOUT = ['Finished area', 'Finished area (nonstandard)', 'Noncontinuous finished area', 'Unfinished area', 'Attached garage', 'Built-in garage', 'Detached garage', 'Attached carport', 'Built-in carport', 'Detached carport', 'Porch', 'Portico', 'Patio', 'Deck', 'Balcony', 'ADU', 'Other'];
 const ASKTIP = {'Room (inside living area)': 'stays in GLA', 'Finished area': 'adds to GLA', 'Finished area (nonstandard)': 'not GLA', 'Noncontinuous finished area': 'not GLA', 'Opening to floor below': 'subtracted'};
 function skAskHTML() {
   const S = sk(), a = skAsk && S.shapes.find(x => x.id === skAsk.id); if (!a || !a.closed) { skAsk = null; return ''; }

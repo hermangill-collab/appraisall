@@ -1524,7 +1524,7 @@ function skDisp() {
   const S = sk(), a = S.shapes[S.act], open = a && !a.closed && onFloor(a), len = parseLen(skBuf);
   const dn = skPDir ? DNAME[skPDir] : '';
   if (skMoveOn) { el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}${dn ? ' <span class="dn">' + dn + '</span>' : ''}</b><small>${len > 0 ? (dn ? 'Enter moves ' + ft(len) + ' ft ' + dn + ' without drawing' : 'Pick a direction, then Enter to move') : 'Move: tap an arrow to jump to the next corner, or type a distance, pick a direction, Enter'}</small>`; return; }
-  el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}${dn ? ' <span class="dn">' + dn + '</span>' : ''}</b><small>${/×/.test(skBuf) ? 'Enter draws a box · Arc draws a curved wall (chord × rise) the way the arrow points' : /[∠↱↰]/.test(skBuf) ? 'Tap Enter' : skLegOk() && !len ? 'Type the other leg (like 3 then ↓) to make this wall a diagonal, or Enter to keep the square corner' : len > 0 && dn ? 'Enter adds ' + ft(len) + ' ft ' + dn : len > 0 ? (skMoveOn ? 'Tap the arrow to move that far' : 'Tap the arrow to draw it') : dn ? (skPicked && (skRun = skRunTo(skPDir)) ? ({close: 'Enter closes the shape', join: 'Enter joins the other piece', edge: 'Enter closes it along the walls', point: 'Enter runs to the next point'})[skRun.kind] + ' (' + ft(skRun.t) + ' ft ' + dn + ') · or type a length, then Enter' : 'Type the length, then Enter to draw it ' + dn) : open && a.walls.length ? 'Next wall: pick the arrow, type the length, Enter (or type the length, then the arrow)' : (skCursor() ? 'Type a length, then an arrow, to draw that wall (3 → then 3 ↓ with no Enter between makes a diagonal). An arrow alone only picks the direction: type the length, then Enter. To move the point without drawing, turn on Move. 25 × 27 then Enter draws a box.' : 'Tap where the first wall starts, or type a length, pick a direction, Enter. 25 × 27 then Enter draws a box.')}</small>`;
+  el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}${dn ? ' <span class="dn">' + dn + '</span>' : ''}</b><small>${/×/.test(skBuf) ? 'Enter draws a box · Arc draws a curved wall (chord × rise) the way the arrow points' : /[∠↱↰]/.test(skBuf) ? 'Tap Enter' : skLegOk() && !len ? 'Type the other leg (like 3 then ↓) to make this wall a diagonal, or Enter to keep the square corner' : len > 0 && dn ? 'Enter adds ' + ft(len) + ' ft ' + dn : len > 0 ? (skMoveOn ? 'Tap the arrow to move that far' : 'Tap the arrow to draw it') : dn ? (skPicked && (skRun = skRunTo(skPDir)) ? ({close: 'Enter closes the shape', join: 'Enter joins the other piece', edge: 'Enter closes it along the walls', line: 'Enter lines up with the start', point: 'Enter runs to the next point'})[skRun.kind] + ' (' + ft(skRun.t) + ' ft ' + dn + ') · or type a length, then Enter' : 'Type the length, then Enter to draw it ' + dn) : open && a.walls.length ? 'Next wall: pick the arrow, type the length, Enter (or type the length, then the arrow)' : (skCursor() ? 'Type a length, then an arrow, to draw that wall (3 → then 3 ↓ with no Enter between makes a diagonal). An arrow alone only picks the direction: type the length, then Enter. To move the point without drawing, turn on Move. 25 × 27 then Enter draws a box.' : 'Tap where the first wall starts, or type a length, pick a direction, Enter. 25 × 27 then Enter draws a box.')}</small>`;
 }
 function skKeypad() {
   const k = (v, l, s, cls) => `<button data-skp="${v}" class="${cls || ''}">${l}${s ? `<i>${s}</i>` : ''}</button>`, dk = d => `<button data-skd="${d}" aria-pressed="${d === skPDir}">${ARROW[d]}<i>${DNAME[d]}</i></button>`;
@@ -1868,7 +1868,7 @@ function skMerge(d) {
   if (!a.closed) toast('Diagonal ' + ft(Math.hypot(dx, dy)) + ' ft: ' + ft(h.len) + ' ' + DWORD[h.dir] + ', ' + ft(v.len) + ' ' + DWORD[v.dir]);
   skDraw(); return true;
 }
-/* where an arrow + Enter (nothing typed) goes, like TOTAL's pop points. First choice is a point that finishes the outline that way:
+/* where an arrow + Enter (nothing typed) goes. First choice is a point that finishes the outline that way:
    its own start (closes it), the end of another open piece (joins it), or a wall where it closes along another area's walls (cuts off a
    garage, a room, a bump-out). Otherwise the next point that way: a corner, a wall, or where it lines up with a corner. */
 function skRunTo(d) {
@@ -1888,6 +1888,8 @@ function skRunTo(d) {
     for (const t of ts.sort((x, y) => x - y)) { if (best && t >= best.t) break; if (skEdgeClose({...a, walls: [...a.walls, {dir: d, len: r2(t)}]})) { best = {t, kind: 'edge'}; break; } }
   }
   if (best) return best;
+  /* going around a new shape: line up with where it started, so the next arrow + Enter closes it (13 → back over a 13 ft wall) */
+  if (a && !a.closed && a.walls.length >= 2) { const s0 = skPts(a)[0], ts = [v[0] ? (s0[0] - c[0]) / v[0] : NaN, v[1] ? (s0[1] - c[1]) / v[1] : NaN].filter(t => t > 0.05); if (ts.length) return {t: Math.min(...ts), kind: 'line'}; }
   const n = skNextPoint(d, true); if (n) take(n, 'point');
   return best;
 }

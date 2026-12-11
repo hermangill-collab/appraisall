@@ -1497,7 +1497,7 @@ function skBody(o) {
   }
   return grid + back + sym + dots + front;
 }
-let skPicked = false, skLeg = null, skView = null, skK = 1, skVB = [-15, -15, 30, 30], skSel = null, skMove = false, skBuf = '', skDelArm = -1, glaMode = null, skLab = null;
+let skPicked = false, skRun = null, skLeg = null, skView = null, skK = 1, skVB = [-15, -15, 30, 30], skSel = null, skMove = false, skBuf = '', skDelArm = -1, glaMode = null, skLab = null;
 const skExtra = (S, level, bid) => { const out = []; for (const it of S.items || []) if ((level == null || it.level === level) && (it.bld || 'b1') === bid) { const [w, h] = itemSize(it), m = Math.max(w, h) / 2; out.push([it.x - m, it.y - m], [it.x + m, it.y + m]); } for (const L of S.labels || []) if ((level == null || L.level === level) && (L.bld || 'b1') === bid) out.push([L.x - 2, L.y - 1], [L.x + 2, L.y + 1]); return out; };
 function skFitVB(S) { const f = S.shapes.filter(s => (s.bld || 'b1') === skBld); return skBounds(f.length ? f : S.shapes, skExtra(S, null, skBld)); }
 function skDraw() {
@@ -1519,7 +1519,7 @@ function skDisp() {
   const S = sk(), a = S.shapes[S.act], open = a && !a.closed && onFloor(a), len = parseLen(skBuf);
   const dn = skPDir ? DNAME[skPDir] : '';
   if (skMoveOn) { el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}${dn ? ' <span class="dn">' + dn + '</span>' : ''}</b><small>${len > 0 ? (dn ? 'Enter moves ' + ft(len) + ' ft ' + dn + ' without drawing' : 'Pick a direction, then Enter to move') : 'Move: tap an arrow to jump to the next corner, or type a distance, pick a direction, Enter'}</small>`; return; }
-  el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}${dn ? ' <span class="dn">' + dn + '</span>' : ''}</b><small>${/×/.test(skBuf) ? 'Enter draws a box · Arc draws a curved wall (chord × rise) the way the arrow points' : /[∠↱↰]/.test(skBuf) ? 'Tap Enter' : skLegOk() && !len ? 'Type the other leg (like 3 then ↓) to make this wall a diagonal, or Enter to keep the square corner' : len > 0 && dn ? 'Enter adds ' + ft(len) + ' ft ' + dn : len > 0 ? (skMoveOn ? 'Tap the arrow to move that far' : 'Tap the arrow to draw it') : dn ? (skPicked && skRunTo(skPDir) ? ({close: 'Enter closes the shape (' + ft(skRunTo(skPDir).t) + ' ft ' + dn + ') · or type a length, then Enter', join: 'Enter joins the other piece (' + ft(skRunTo(skPDir).t) + ' ft ' + dn + ') · or type a length, then Enter'})[skRunTo(skPDir).kind] : 'Type the length, then Enter to draw it ' + dn) : open && a.walls.length ? 'Next wall: pick the arrow, type the length, Enter (or type the length, then the arrow)' : (skCursor() ? 'Type a length, then an arrow, to draw that wall (3 → then 3 ↓ with no Enter between makes a diagonal). An arrow alone only picks the direction: type the length, then Enter. To move the point without drawing, turn on Move. 25 × 27 then Enter draws a box.' : 'Tap where the first wall starts, or type a length, pick a direction, Enter. 25 × 27 then Enter draws a box.')}</small>`;
+  el.innerHTML = `<b>${skBuf ? esc(skBuf) : '–'}${dn ? ' <span class="dn">' + dn + '</span>' : ''}</b><small>${/×/.test(skBuf) ? 'Enter draws a box · Arc draws a curved wall (chord × rise) the way the arrow points' : /[∠↱↰]/.test(skBuf) ? 'Tap Enter' : skLegOk() && !len ? 'Type the other leg (like 3 then ↓) to make this wall a diagonal, or Enter to keep the square corner' : len > 0 && dn ? 'Enter adds ' + ft(len) + ' ft ' + dn : len > 0 ? (skMoveOn ? 'Tap the arrow to move that far' : 'Tap the arrow to draw it') : dn ? (skPicked && (skRun = skRunTo(skPDir)) ? ({close: 'Enter closes the shape', join: 'Enter joins the other piece', edge: 'Enter closes it along the walls', point: 'Enter runs to the next point'})[skRun.kind] + ' (' + ft(skRun.t) + ' ft ' + dn + ') · or type a length, then Enter' : 'Type the length, then Enter to draw it ' + dn) : open && a.walls.length ? 'Next wall: pick the arrow, type the length, Enter (or type the length, then the arrow)' : (skCursor() ? 'Type a length, then an arrow, to draw that wall (3 → then 3 ↓ with no Enter between makes a diagonal). An arrow alone only picks the direction: type the length, then Enter. To move the point without drawing, turn on Move. 25 × 27 then Enter draws a box.' : 'Tap where the first wall starts, or type a length, pick a direction, Enter. 25 × 27 then Enter draws a box.')}</small>`;
 }
 function skKeypad() {
   const k = (v, l, s, cls) => `<button data-skp="${v}" class="${cls || ''}">${l}${s ? `<i>${s}</i>` : ''}</button>`, dk = d => `<button data-skd="${d}" aria-pressed="${d === skPDir}">${ARROW[d]}<i>${DNAME[d]}</i></button>`;
@@ -1734,9 +1734,9 @@ function skAskFor(a, info) {
   const others = S.shapes.some(o => o !== a && o.closed && onFloor(o)); if (!others) return;
   const inside = info ? info.inside : !!par;
   if (inside && par && par.kind === 'Living' && a.kind === 'Living') a.kind = 'Room';
-  skAsk = {id: a.id, inside, par: par ? par.kind : '', alt: info && info.alt, base: info ? info.base : 0};
+  skAsk = {id: a.id, inside, par: par ? par.kind : '', alt: info && info.alt, base: info ? info.base : 0, drawn: info && info.drawn, cur: info && info.walls};
 }
-const ASKIN = ['Room (inside living area)', 'Finished area (nonstandard)', 'Unfinished area', 'Built-in garage', 'Built-in carport', 'Porch', 'Portico', 'Patio', 'Deck', 'Balcony', 'Opening to floor below', 'Other'],
+const ASKIN = ['Room (inside living area)', 'Finished area (nonstandard)', 'Unfinished area', 'Attached garage', 'Built-in garage', 'Attached carport', 'Built-in carport', 'Porch', 'Portico', 'Patio', 'Deck', 'Balcony', 'Opening to floor below', 'Other'],
   ASKOUT = ['Finished area', 'Finished area (nonstandard)', 'Noncontinuous finished area', 'Unfinished area', 'Attached garage', 'Detached garage', 'Attached carport', 'Detached carport', 'Porch', 'Portico', 'Patio', 'Deck', 'Balcony', 'ADU', 'Other'];
 const ASKTIP = {'Room (inside living area)': 'stays in GLA', 'Finished area': 'adds to GLA', 'Finished area (nonstandard)': 'not GLA', 'Noncontinuous finished area': 'not GLA', 'Opening to floor below': 'subtracted'};
 function skAskHTML() {
@@ -1759,7 +1759,7 @@ function skAddWall(a, w) {
   } else a.walls.push(w);
   const joined = skJoin(a);
   if (a.closed || (a.walls.length >= 3 && skGap(a) < 0.05)) { a.closed = true; skMergeRuns(a); skAskFor(a); toast(skDoneMsg(a)); }
-  else { const e = skEdgeClose(a); if (e) { a.walls.push(...e.walls); a.closed = true; skAskFor(a, e); toast('Closed along the ' + skName(e.par) + ' walls'); } else if (joined) toast('Joined to the rest of ' + skName(a) + ': keep drawing'); }
+  else { const e = skEdgeClose(a); if (e) { e.drawn = {start: {...a.start}, walls: a.walls.slice()}; a.walls.push(...e.walls); a.closed = true; skMergeRuns(a); skAskFor(a, e); toast('Closed along the ' + skName(e.par) + ' walls'); } else if (joined) toast('Joined to the rest of ' + skName(a) + ': keep drawing'); }
   const q = a.closed ? [a.start.x, a.start.y] : skPts(a).slice(-1)[0]; skCurPt = [r2(q[0]), r2(q[1])];
 }
 /* two open outlines of the same area whose ends meet are one outline: join them, and close it when the loop is complete
@@ -1863,20 +1863,34 @@ function skMerge(d) {
   if (!a.closed) toast('Diagonal ' + ft(Math.hypot(dx, dy)) + ' ft: ' + ft(h.len) + ' ' + DWORD[h.dir] + ', ' + ft(v.len) + ' ' + DWORD[v.dir]);
   skDraw(); return true;
 }
+/* where an arrow + Enter (nothing typed) goes, like TOTAL's pop points. First choice is a point that finishes the outline that way:
+   its own start (closes it), the end of another open piece (joins it), or a wall where it closes along another area's walls (cuts off a
+   garage, a room, a bump-out). Otherwise the next point that way: a corner, a wall, or where it lines up with a corner. */
 function skRunTo(d) {
-  const a = skOpen(); if (!a || a.closed || !a.walls.length || !DANG.hasOwnProperty(d)) return null;
-  const S = sk(), p = skPts(a), c = p[p.length - 1], s0 = p[0], g = DANG[d] * Math.PI / 180, v = [Math.abs(Math.cos(g)) < 1e-9 ? 0 : Math.cos(g), Math.abs(Math.sin(g)) < 1e-9 ? 0 : Math.sin(g)];
+  if (!DANG.hasOwnProperty(d)) return null;
+  const S = sk(), a = skOpen(), c = skCursor(); if (!c) return null;
+  const g = DANG[d] * Math.PI / 180, v = [Math.abs(Math.cos(g)) < 1e-9 ? 0 : Math.cos(g), Math.abs(Math.sin(g)) < 1e-9 ? 0 : Math.sin(g)], X = (p, q) => p[0] * q[1] - p[1] * q[0];
   const along = q => { const dx = q[0] - c[0], dy = q[1] - c[1], t = dx * v[0] + dy * v[1]; return t > 0.05 && Math.abs(dx * v[1] - dy * v[0]) < 0.05 ? t : null; };
   let best = null; const take = (q, kind) => { const t = along(q); if (t != null && (!best || t < best.t - 1e-6)) best = {t, kind}; };
-  if (a.walls.length >= 2) take(s0, 'close');
-  for (const o of S.shapes) if (o !== a && !o.closed && o.walls.length && o.level === a.level && (o.bld || 'b1') === (a.bld || 'b1') && (o.kind || '') === (a.kind || '')) { const q = skPts(o); take(q[0], 'join'); take(q[q.length - 1], 'join'); }
+  if (a && !a.closed && a.walls.length >= 2) take(skPts(a)[0], 'close');
+  if (a && a.walls.length) for (const o of S.shapes) if (o !== a && !o.closed && o.walls.length && o.level === a.level && (o.bld || 'b1') === (a.bld || 'b1') && (o.kind || '') === (a.kind || '')) { const q = skPts(o); take(q[0], 'join'); take(q[q.length - 1], 'join'); }
+  if (a && !a.closed && a.walls.length >= 1) {
+    const ts = [];
+    for (const o of S.shapes) if (o !== a && o.closed && onFloor(o) && o.kind !== 'Open to below') {
+      const P = skPoly(o);
+      for (let i = 0; i < P.length; i++) { const p0 = P[i], e = [P[(i + 1) % P.length][0] - p0[0], P[(i + 1) % P.length][1] - p0[1]], ac = [p0[0] - c[0], p0[1] - c[1]], den = X(v, e); const t0 = along(p0); if (t0 != null) ts.push(t0); if (Math.abs(den) < 1e-9) continue; const t = X(ac, e) / den, u = X(ac, v) / den; if (t > 0.05 && u >= -1e-6 && u <= 1 + 1e-6) ts.push(t); }
+    }
+    for (const t of ts.sort((x, y) => x - y)) { if (best && t >= best.t) break; if (skEdgeClose({...a, walls: [...a.walls, {dir: d, len: r2(t)}]})) { best = {t, kind: 'edge'}; break; } }
+  }
+  if (best) return best;
+  const n = skNextPoint(d, true); if (n) take(n, 'point');
   return best;
 }
 function skEnter() {
   if (!skBuf && !skMoveOn && skPicked && skPDir && !skPick) {
     const r = skRunTo(skPDir); skPicked = false;
-    if (!r) return toast('Nothing to close that way. Type the length, then Enter');
-    skSnap(); skLeg = null; skAddWall(skOpen(), {dir: skPDir, len: r2(r.t)}); save(); return skDraw();
+    if (!r) return toast('No corner or wall that way. Type the length, then Enter');
+    skSnap(); skLeg = null; const a = skOpen() || skNew(); delete a.fresh; skAddWall(a, {dir: skPDir, len: r2(r.t)}); skPicked = !a.closed; save(); return skDraw();
   }
   if (!skBuf && !skMoveOn) { const o = skOpen(); if (skLegOk() || (o && !o.closed && o.walls.length)) { skLeg = null; return skDisp(); } }
   skLeg = null;
@@ -2094,7 +2108,7 @@ function skBind() {
     if (x === 'add') { skSheet = true; return skUI(); }
     if (x === 'back') return $('#prev').click();
     if (x === 'askok') { skAsk = null; return skDraw(); }
-    if (x === 'askside' && skAsk) { const a = sk().shapes.find(q => q.id === skAsk.id); if (a && skAsk.alt) { skSnap(); const cur2 = a.walls.slice(skAsk.base); a.walls = [...a.walls.slice(0, skAsk.base), ...skAsk.alt]; skAsk.alt = cur2; save(); } return skDraw(); }
+    if (x === 'askside' && skAsk) { const a = sk().shapes.find(q => q.id === skAsk.id); if (a && skAsk.alt) { skSnap(); if (skAsk.drawn) { a.start = {...skAsk.drawn.start}; a.walls = [...skAsk.drawn.walls, ...skAsk.alt]; [skAsk.cur, skAsk.alt] = [skAsk.alt, skAsk.cur]; skMergeRuns(a); } else { const cur2 = a.walls.slice(skAsk.base); a.walls = [...a.walls.slice(0, skAsk.base), ...skAsk.alt]; skAsk.alt = cur2; } save(); } return skDraw(); }
     if (x === 'unsavelabel') { try { localStorage.setItem('appraisall-labels', JSON.stringify(myLabels().filter(l => l !== ds.l))); } catch (e) {} skRoomQ = ''; toast('Removed from My labels'); return skDraw(); }
     if (x === 'savelabel') { const t = skRoomQ.trim(); if (!t) return; try { localStorage.setItem('appraisall-labels', JSON.stringify([...new Set([...myLabels(), t])])); } catch (e) {} skRoom = t; skRoomQ = ''; toast('Saved to My labels'); return skDraw(); }
     if (ds.skroom !== undefined && skRoomQ) { skRoom = ds.skroom; return skDraw(); }
@@ -2121,7 +2135,7 @@ function skBind() {
     if ((x === 'wallout' || x === 'wallin') && skSel) { const d = parseLen($('#skWallMv').value); skWallMv = $('#skWallMv').value; if (!(d > 0 && d < 200)) return toast('Type how many feet to move it'); skSnap(); if (!skMoveWall(S.shapes[skSel.s], skSel.i, x === 'wallout' ? d : -d)) { skUndo.pop(); return toast(S.shapes[skSel.s].walls[skSel.i].arc ? 'To change an arc, undo it and draw it again' : "Can't move it that far"); } save(); toast('Wall moved ' + (x === 'wallout' ? 'out ' : 'in ') + ft(d) + ' ft'); return skDraw(); }
     if (x === 'delwall' && skSel) { skSnap(); if (!S.shapes[skSel.s].closed) skEraseOpenWall(S, skSel.s, skSel.i); else { S.shapes[skSel.s].walls.splice(skSel.i, 1); S.doors = S.doors.filter(d => !(d.sid === S.shapes[skSel.s].id && d.wi === skSel.i)); } skSel = null; save(); return skDraw(); }
     if (x === 'close') { if (!skOpen()) { const i = S.shapes.map((o, i) => [o, i]).filter(([o]) => !o.closed && onFloor(o) && o.walls.length).pop(); if (i) S.act = i[1]; } const o = skOpen(); if (!o) return toast('Nothing open to close'); { const before = JSON.stringify(cur.sketch); if (skJoin(o)) { skUndo.push(before); if (skUndo.length > 60) skUndo.shift(); skRedo = []; if (o.closed) { skAskFor(o); toast(skDoneMsg(o)); save(); return skDraw(); } } }
-      { const e = skEdgeClose(o); if (e) { skSnap(); o.walls.push(...e.walls); o.closed = true; skAskFor(o, e); toast('Closed along the ' + skName(e.par) + ' walls'); save(); return skDraw(); } } if (o.walls.length < 2) return toast('Draw at least 2 walls first'); skSnap(); let gp = skGap(o); if (gp >= 1) { const q = skPts(o), l = q[q.length - 1]; o.walls.push(angWall(gp, Math.atan2(q[0][1] - l[1], q[0][0] - l[0]) * 180 / Math.PI)); gp = 0; } o.closed = true; skAskFor(o); toast(gp >= 0.25 ? 'Walls miss by ' + ft(gp) + ' ft. Closed with a pink dashed line; recheck your measurements.' : skDoneMsg(o)); save(); return skDraw(); }
+      { const e = skEdgeClose(o); if (e) { skSnap(); e.drawn = {start: {...o.start}, walls: o.walls.slice()}; o.walls.push(...e.walls); o.closed = true; skMergeRuns(o); skAskFor(o, e); toast('Closed along the ' + skName(e.par) + ' walls'); save(); return skDraw(); } } if (o.walls.length < 2) return toast('Draw at least 2 walls first'); skSnap(); let gp = skGap(o); if (gp >= 1) { const q = skPts(o), l = q[q.length - 1]; o.walls.push(angWall(gp, Math.atan2(q[0][1] - l[1], q[0][0] - l[0]) * 180 / Math.PI)); gp = 0; } o.closed = true; skAskFor(o); toast(gp >= 0.25 ? 'Walls miss by ' + ft(gp) + ' ft. Closed with a pink dashed line; recheck your measurements.' : skDoneMsg(o)); save(); return skDraw(); }
     if (x === 'delarea' && a) { if (skDelArm !== S.act) { skDelArm = S.act; b.textContent = 'Tap again to delete'; return; } skSnap(); S.doors = S.doors.filter(d => d.sid !== a.id); S.shapes.splice(S.act, 1); S.act = -1; skDelArm = -1; skSel = null; save(); return skDraw(); }
   };
   box.onchange = e => {

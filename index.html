@@ -184,6 +184,7 @@ footer #next{background:var(--em);border-color:var(--em);color:var(--on-em);flex
 .dirl{display:inline-block;margin:-4px 0 16px;font-weight:700;color:var(--ink)}
 .precard{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--em);border-radius:14px;padding:10px 12px;margin:0 0 14px;font-size:14px;line-height:1.4}.precard b{display:block;margin-bottom:4px}.precard small{display:block;margin-top:6px;color:var(--mut, #777)}.bkb button.alt{background:none;color:var(--ink);border:1px solid var(--line)}.appopen{display:block;margin:4px 0 2px;font-weight:700;color:var(--ink)}.jobcard{border-color:var(--em);flex-direction:column;align-items:stretch}.jobcard .bkb{flex-direction:row}.jobcard .bkb>*{flex:1}.finfo:has(.precard){background:none;border:0;padding:0}
 .inb{margin:-6px 2px 14px;font-size:13px}.inb.bad{color:light-dark(#a3122a,#ff8a9e)}.lnk{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--ink);text-decoration:underline;cursor:pointer}.inbset{flex-direction:column;align-items:stretch;border-color:var(--em)}.inbset .bkb{flex-direction:row}.inbset .bkb>*{flex:1}.inbl{display:block;margin-top:8px;font-size:13px;font-weight:700}.inbl input{display:block;width:100%;margin-top:3px;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.refr{margin:-6px 0 12px;min-height:50px;font-size:16px}.refr:disabled{opacity:.6}
 .pastej{display:block;width:100%;margin:-4px 0 14px;background:none;border:1px dashed var(--line);border-radius:14px;padding:10px;color:var(--ink);font-weight:700;font-size:15px}
 .bk{display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:0 0 14px}
 .bk.due{border-color:#e98aa3;background:var(--pink)}
@@ -2248,7 +2249,8 @@ async function showList() {
   const act = list.filter(c => !c.archived), arch = list.filter(c => c.archived).sort((a, b) => archDay(b) - archDay(a));
   $('#home').hidden = true; $('#tabs').hidden = true; $('#foot').hidden = true;
   $('#hsub').textContent = ''; $('#brand').hidden = false;
-  $('#view').innerHTML = `<button class="big" id="new">+ New inspection</button><button class="pastej" id="pasteJob">Paste a job from Claude</button>` + inboxBar() + (list.length || lastBk() || BKN ? backupBar(list) : `<div class="bk"><div><b>Moving from another phone?</b><small>Restore a backup file to bring your inspections over.</small></div><div class="bkb"><label>Restore<input type="file" accept=".zip,.json,application/zip,application/json" id="bkFile"></label></div></div>`) +
+  const icfg = lsGet(INBOX, null);
+  $('#view').innerHTML = `<button class="big" id="new">+ New inspection</button>${icfg && icfg.key ? '<button class="big ghost refr" id="refreshJobs">↻ Check for new pre-inputs</button>' : ''}<button class="pastej" id="pasteJob">Paste a job from Claude</button>` + inboxBar() + (list.length || lastBk() || BKN ? backupBar(list) : `<div class="bk"><div><b>Moving from another phone?</b><small>Restore a backup file to bring your inspections over.</small></div><div class="bkb"><label>Restore<input type="file" accept=".zip,.json,application/zip,application/json" id="bkFile"></label></div></div>`) +
     (act.length ? act.map(c => `<div class="lirow"><button class="li" data-id="${esc(c.id)}"><div><b>${esc(c.d.address || 'No address yet')}</b><small>${esc([c.d.city, c.d.inspDate, c.d.form, c.d.jobId ? 'from Claude' : ''].filter(Boolean).join(' · '))}</small></div><span class="pill ${c.status === 'Complete' ? 'done' : ''}">${esc(c.status)}</span></button><button class="licopy" data-copy="${esc(c.id)}" aria-label="New job from ${esc(c.d.address || 'this inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button class="lidel" data-del="${esc(c.id)}" aria-label="Delete ${esc(c.d.address || 'inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join('')
       : `<div class="empty">${arch.length ? 'No open inspections. Finished ones are under Archived below.' : 'No inspections yet. Everything you enter stays on this phone, even with no signal, until you send it.'}</div>`) +
     (act.length ? '<p class="note lihint">Tip: the copy button starts a new job with the site, project, exterior and heating answers from that one: handy for another unit in the same building or a house in the same tract.</p>' : '') +
@@ -2257,6 +2259,13 @@ async function showList() {
   bkBind();
   const ibs = $('#inboxSet'); if (ibs) ibs.onclick = () => NATIVE ? native({type: 'signIn'}) : inboxSetup();
   const ibo = $('#inboxOut'); if (ibo) ibo.onclick = () => { if (!confirm('Sign out? Jobs already on this phone stay here.')) return; native({type: 'signOut'}); try { localStorage.removeItem(INBOX); } catch (e) {} showList(); };
+  const rf = $('#refreshJobs'); if (rf) rf.onclick = async () => {
+    rf.disabled = true; rf.textContent = 'Checking for new pre-inputs…';
+    const n = await inboxTick(true), c = lsGet(INBOX, {});
+    if (n === -1) toast(c.err === 'key' ? 'Sign-in stopped working: sign in again below' : c.err === 'net' ? 'No connection. Try again when you have signal' : 'Couldn\'t reach the job inbox');
+    else if (!n) toast('No new pre-inputs');
+    const b = $('#refreshJobs'); if (b) { b.disabled = false; b.textContent = '↻ Check for new pre-inputs'; }
+  };
   const ibn = $('#inboxNow'); if (ibn) ibn.onclick = async () => { ibn.textContent = 'Checking…'; const n = await inboxTick(true), c = lsGet(INBOX, {}); if (!c.err && !n) toast('No new jobs'); };
   if (!showList.quiet) setTimeout(() => inboxTick(), 300);
   $('#pasteJob').onclick = async () => { let t = ''; try { t = await navigator.clipboard.readText(); } catch (e) {} if (!/AppraisALL|#job=/.test(t || '')) t = prompt('Paste the job link or text Claude gave you') || ''; if (t.trim()) importJob(t); };

@@ -2228,6 +2228,11 @@ async function showList() {
   for (const c of every) if (c.deleted && Date.now() - c.deleted > MONTH) { for (const ph of await photosOf(c.id)) await tx('photos', 'readwrite', st => st.delete(ph.id)); await tx('insp', 'readwrite', st => st.delete(c.id)); }
   /* finished jobs move to Archived by themselves (never deleted): marked complete, or inspected 7+ days ago, and not touched for 3 days. Unarchive keeps one out for good */
   const now = Date.now(); let auto = 0;
+  /* one-time cleanup Herman asked for (Dec 22): archive everything except today's and upcoming inspections */
+  if (!lsGet('appraisall-sweep-1222', 0) && now < Date.parse('2026-12-29')) {
+    for (const c of every) if (!c.deleted && !c.archived && !c.keep && !((c.d.inspDate || '') >= '2026-12-22')) { c.archived = now; c.autoArch = 1; c.updated = now; await tx('insp', 'readwrite', st => st.put(c)); auto++; }
+    lsSet('appraisall-sweep-1222', now);
+  }
   for (const c of every) if (!c.deleted && !c.archived && !c.keep && archDue(c, now)) { c.archived = now; c.autoArch = 1; c.updated = now; await tx('insp', 'readwrite', st => st.put(c)); auto++; }
   list = every.filter(c => !c.deleted); const gone = every.filter(c => c.deleted && Date.now() - c.deleted <= MONTH);
   const act = list.filter(c => !c.archived), arch = list.filter(c => c.archived).sort((a, b) => archDay(b) - archDay(a));

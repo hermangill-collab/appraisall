@@ -2261,7 +2261,7 @@ async function showList() {
   const ibo = $('#inboxOut'); if (ibo) ibo.onclick = () => { if (!confirm('Sign out? Jobs already on this phone stay here.')) return; native({type: 'signOut'}); try { localStorage.removeItem(INBOX); } catch (e) {} showList(); };
   const rf = $('#refreshJobs'); if (rf) rf.onclick = async () => {
     rf.disabled = true; rf.textContent = 'Checking for new pre-inputs…';
-    const n = await inboxTick(true), c = lsGet(INBOX, {});
+    const n = await inboxTick(true, true), c = lsGet(INBOX, {});
     if (n === -1) toast(c.err === 'key' ? 'Sign-in stopped working: sign in again below' : c.err === 'net' ? 'No connection. Try again when you have signal' : 'Couldn\'t reach the job inbox');
     else if (!n) toast('No new pre-inputs');
     const b = $('#refreshJobs'); if (b) { b.disabled = false; b.textContent = '↻ Check for new pre-inputs'; }
@@ -3076,13 +3076,20 @@ function jobParse(t) {
   return j;
 }
 /* puts a job in: the same job (jobId) again fills only blank answers and keeps yours */
-async function jobMerge(j) {
+async function jobMerge(j, revive) {
   const pre = Array.isArray(j.pre) ? j.pre.map(String).slice(0, 40) : null, id = j.jobId ? String(j.jobId) : '';
-  const have = id ? (await all('insp')).find(c => !c.deleted && c.d.jobId === id) : null;
+  const every = id ? await all('insp') : [];
+  let have = id ? every.find(c => !c.deleted && c.d.jobId === id) : null, back = false;
+  /* Check for new pre-inputs: a job for today or later that was archived or deleted on this phone comes back to the list */
+  const t = new Date(), today = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+  if (revive && id && String(j.answers.inspDate || '') >= today) {
+    if (!have) { const del = every.filter(c => c.deleted && c.d.jobId === id).sort((a, b) => (b.updated || 0) - (a.updated || 0))[0]; if (del) { delete del.deleted; del.undel = Date.now(); have = del; back = true; } }
+    if (have && have.archived) { delete have.archived; delete have.autoArch; have.keep = 1; back = true; }
+  }
   if (have) {
     let n = 0; for (const [k, v] of Object.entries(j.answers)) if (empty(have.d[k]) && !empty(v)) { have.d[k] = v; n++; }
-    if (pre) have.d.pre = pre; if (n || pre) have.updated = Date.now();
-    await tx('insp', 'readwrite', st => st.put(have)); return {c: have, created: false, n};
+    if (pre) have.d.pre = pre; if (n || pre || back) have.updated = Date.now();
+    await tx('insp', 'readwrite', st => st.put(have)); return {c: have, created: false, n, back};
   }
   const c = blank(); Object.assign(c.d, j.answers); if (j.answers.form) { formChanged(c.d); Object.assign(c.d, j.answers); }
   if (pre) c.d.pre = pre; if (id) c.d.jobId = id; if (j.inbox) c.d.fromInbox = 1;
@@ -3108,24 +3115,24 @@ async function ghGet(cfg, path) {
 }
 const b64text = x => { const bin = atob(String(x).replace(/\s/g, '')), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); };
 /* returns how many new jobs came in, or null when it didn't check */
-async function inboxSync(force) {
+async function inboxSync(force, full) {
   const cfg = lsGet(INBOX, null); if (!cfg || !cfg.key || inboxBusy || (!force && Date.now() - inboxLast < 60000) || (!force && navigator.onLine === false)) return null;
   inboxBusy = true; inboxLast = Date.now(); let n = 0;
   try {
     let files; try { files = await ghGet(cfg, 'jobs'); } catch (e) { if (e.status !== 404) throw e; await ghGet(cfg, ''); files = []; }
     const seen = lsGet(INBOX_SEEN, {});
     for (const f of (Array.isArray(files) ? files : []).filter(f => f.type === 'file' && /\.json$/i.test(f.name))) {
-      if (seen[f.path] === f.sha) continue;
-      try { const j = jobParse(b64text((await ghGet(cfg, f.path)).content)); j.inbox = 1; const d = Date.parse(j.answers.inspDate || ''); if (!(d && Date.now() - d > 21 * 864e5)) { const r = await jobMerge(j); if (r.created) n++; } } catch (e) { if (e && e.status) throw e; }
+      if (!full && seen[f.path] === f.sha) continue;
+      try { const j = jobParse(b64text((await ghGet(cfg, f.path)).content)); j.inbox = 1; const d = Date.parse(j.answers.inspDate || ''); if (!(d && Date.now() - d > 21 * 864e5)) { const r = await jobMerge(j, full); if (r.created || r.back) n++; } } catch (e) { if (e && e.status) throw e; }
       seen[f.path] = f.sha;
     }
     lsSet(INBOX_SEEN, seen); cfg.last = Date.now(); cfg.err = ''; lsSet(INBOX, cfg); return n;
   } catch (e) { cfg.err = e.status === 401 || e.status === 403 ? 'key' : e.status === 404 ? 'repo' : 'net'; lsSet(INBOX, cfg); return -1; }
   finally { inboxBusy = false; }
 }
-async function inboxTick(force) {
-  const n = await inboxSync(force); if (n === null || cur) return n;
-  if (n > 0) toast(n + ' new job' + (n > 1 ? 's' : '') + ' from Claude');
+async function inboxTick(force, full) {
+  const n = await inboxSync(force, full); if (n === null || cur) return n;
+  if (n > 0) toast(n + ' job' + (n > 1 ? 's' : '') + ' from Claude added to your list');
   showList.quiet = true; try { await showList(); } finally { showList.quiet = false; } return n;
 }
 function inboxBar() {

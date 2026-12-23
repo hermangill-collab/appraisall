@@ -1188,7 +1188,7 @@ function save() {
   clearTimeout(saveT);
   const c = cur; saveT = setTimeout(async () => { try { await tx('insp', 'readwrite', s => s.put(c)); $('#save').textContent = 'Saved'; } catch (e) { $('#save').textContent = 'Not saved!'; } }, 120);
 }
-function toast(m) { const t = $('#toast'), a = toast.add && toast.add.until > Date.now() ? toast.add.msg : ''; t.textContent = [m, a].filter(Boolean).join(' · '); t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2600); }
+function toast(m, ms) { const t = $('#toast'), a = toast.add && toast.add.until > Date.now() ? toast.add.msg : ''; t.textContent = [m, a].filter(Boolean).join(' · '); t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, ms || 2600); }
 
 /* ---------- GLA ---------- */
 const areaSf = a => { const v = (parseFloat(a.l) || 0) * (parseFloat(a.w) || 0) * (a.shape === 'Triangle' ? 0.5 : 1); return a.sub ? -v : v; };
@@ -2262,8 +2262,9 @@ async function showList() {
   const rf = $('#refreshJobs'); if (rf) rf.onclick = async () => {
     rf.disabled = true; rf.textContent = 'Checking for new pre-inputs…';
     const n = await inboxTick(true, true), c = lsGet(INBOX, {});
-    if (n === -1) toast(c.err === 'key' ? 'Sign-in stopped working: sign in again below' : c.err === 'net' ? 'No connection. Try again when you have signal' : 'Couldn\'t reach the job inbox');
-    else if (!n) toast('No new pre-inputs');
+    if (n === -1) toast(c.err === 'key' ? 'Sign-in stopped working: sign in again below' : c.err === 'net' ? 'No connection. Try again when you have signal' : c.err === 'read' ? 'GitHub won\'t let the app read your jobs (' + (c.msg || 'no reason given') + '). Send Claude a screenshot of this' : 'Couldn\'t reach the job inbox (' + (c.msg || 'no reason given') + ')');
+    else if (n !== null) toast((n ? n + ' job' + (n > 1 ? 's' : '') + ' added. ' : 'No new pre-inputs. ') + (c.cur || 0) + ' job' + (c.cur === 1 ? '' : 's') + ' in your inbox, ' + (c.onList || 0) + ' on your list' + (c.bad ? '. ' + c.bad + ' couldn\'t be read: ' + c.why : ''), 9000);
+    else toast('Still checking. Try again in a few seconds');
     const b = $('#refreshJobs'); if (b) { b.disabled = false; b.textContent = '↻ Check for new pre-inputs'; }
   };
   const ibn = $('#inboxNow'); if (ibn) ibn.onclick = async () => { ibn.textContent = 'Checking…'; const n = await inboxTick(true), c = lsGet(INBOX, {}); if (!c.err && !n) toast('No new jobs'); };
@@ -3108,10 +3109,21 @@ const INBOX = 'appraisall-inbox', INBOX_SEEN = 'appraisall-inbox-seen', INBOX_RE
 const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 let inboxBusy = false, inboxLast = 0;
+/* path null: the repository itself; '' : its top folder; else a file or folder in it */
 async function ghGet(cfg, path) {
-  const r = await fetch('https://api.github.com/repos/' + cfg.repo + (path ? '/contents/' + path : ''), {headers: {Authorization: 'Bearer ' + cfg.key, Accept: 'application/vnd.github+json'}, cache: 'no-store'});
-  if (!r.ok) { const e = new Error('GitHub ' + r.status); e.status = r.status; throw e; }
+  const r = await fetch('https://api.github.com/repos/' + cfg.repo + (path == null ? '' : '/contents/' + path) + '?t=' + Date.now(), {headers: {Authorization: 'Bearer ' + cfg.key, Accept: 'application/vnd.github+json'}, cache: 'no-store'});
+  if (!r.ok) { let m = ''; try { m = (await r.json()).message || ''; } catch (x) {} const e = new Error('GitHub ' + r.status + (m ? ': ' + m : '')); e.status = r.status; throw e; }
   return r.json();
+}
+/* the jobs folder answered "not found": an empty inbox only when the repository's files can be read and there is no jobs folder yet */
+async function ghNoJobs(cfg, e0) {
+  let top; try { top = await ghGet(cfg, ''); } catch (e) {
+    if (e.status === 401) throw e;
+    await ghGet(cfg, null).catch(x => { throw x.status === 401 ? x : Object.assign(new Error(e0.message), {status: 404}); });
+    throw Object.assign(new Error(e0.message), {status: 'read'});
+  }
+  if (Array.isArray(top) && top.some(f => f.type === 'dir' && f.name === 'jobs')) throw Object.assign(new Error(e0.message), {status: 'read'});
+  return [];
 }
 const b64text = x => { const bin = atob(String(x).replace(/\s/g, '')), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); };
 /* returns how many new jobs came in, or null when it didn't check */
@@ -3119,15 +3131,20 @@ async function inboxSync(force, full) {
   const cfg = lsGet(INBOX, null); if (!cfg || !cfg.key || inboxBusy || (!force && Date.now() - inboxLast < 60000) || (!force && navigator.onLine === false)) return null;
   inboxBusy = true; inboxLast = Date.now(); let n = 0;
   try {
-    let files; try { files = await ghGet(cfg, 'jobs'); } catch (e) { if (e.status !== 404) throw e; await ghGet(cfg, ''); files = []; }
-    const seen = lsGet(INBOX_SEEN, {});
-    for (const f of (Array.isArray(files) ? files : []).filter(f => f.type === 'file' && /\.json$/i.test(f.name))) {
+    let files; try { files = await ghGet(cfg, 'jobs'); } catch (e) { if (e.status !== 404) throw e; files = await ghNoJobs(cfg, e); }
+    const seen = lsGet(INBOX_SEEN, {}), ids = [], jf = (Array.isArray(files) ? files : []).filter(f => f.type === 'file' && /\.json$/i.test(f.name));
+    let bad = 0, why = '';
+    for (const f of jf) {
       if (!full && seen[f.path] === f.sha) continue;
-      try { const j = jobParse(b64text((await ghGet(cfg, f.path)).content)); j.inbox = 1; const d = Date.parse(j.answers.inspDate || ''); if (!(d && Date.now() - d > 21 * 864e5)) { const r = await jobMerge(j, full); if (r.created || r.back) n++; } } catch (e) { if (e && e.status) throw e; }
+      try { const j = jobParse(b64text((await ghGet(cfg, f.path)).content)); j.inbox = 1; const d = Date.parse(j.answers.inspDate || ''); if (!(d && Date.now() - d > 21 * 864e5)) { if (j.jobId) ids.push(String(j.jobId)); const r = await jobMerge(j, full); if (r.created || r.back) n++; } }
+      catch (e) { if (e && e.status === 401) throw e; bad++; why = why || (e && e.message ? String(e.message) : 'a job file couldn\'t be read'); continue; }
       seen[f.path] = f.sha;
     }
-    lsSet(INBOX_SEEN, seen); cfg.last = Date.now(); cfg.err = ''; lsSet(INBOX, cfg); return n;
-  } catch (e) { cfg.err = e.status === 401 || e.status === 403 ? 'key' : e.status === 404 ? 'repo' : 'net'; lsSet(INBOX, cfg); return -1; }
+    lsSet(INBOX_SEEN, seen);
+    /* what this check saw, so the opening screen can say it: jobs in the inbox and how many are on the list */
+    if (full) { const every = await all('insp'); cfg.onList = ids.filter(id => every.some(c => !c.deleted && !c.archived && c.d.jobId === id)).length; cfg.cur = ids.length; }
+    cfg.found = jf.length; cfg.bad = bad; cfg.why = why.slice(0, 160); cfg.last = Date.now(); cfg.err = ''; delete cfg.msg; lsSet(INBOX, cfg); return n;
+  } catch (e) { cfg.err = e.status === 401 ? 'key' : e.status === 'read' || e.status === 403 ? 'read' : e.status === 404 ? 'repo' : 'net'; cfg.msg = String((e && e.message) || '').slice(0, 160); lsSet(INBOX, cfg); return -1; }
   finally { inboxBusy = false; }
 }
 async function inboxTick(force, full) {
@@ -3139,9 +3156,10 @@ function inboxBar() {
   const cfg = lsGet(INBOX, null);
   if (!cfg || !cfg.key) return NATIVE ? '<p class="note inb"><button class="lnk" id="inboxSet">Sign in</button> with your GitHub user name and your pre-inputs from Claude show up here by themselves.</p>' : '<p class="note inb"><button class="lnk" id="inboxSet">Set up the job inbox</button>: your pre-inputs from Claude show up here by themselves.</p>';
   const when = cfg.last ? new Date(cfg.last).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) : '';
-  const st = cfg.err === 'key' ? 'the key isn\'t working' : cfg.err === 'repo' ? 'can\'t find the jobs repository' : cfg.err === 'net' ? 'no connection' + (when ? ', last checked ' + when : '') : when ? 'checked ' + when : 'not checked yet';
-  if (NATIVE) return `<p class="note inb${cfg.err === 'key' || cfg.err === 'repo' ? ' bad' : ''}">${cfg.user ? 'Signed in as ' + esc(cfg.user) + ' · ' : ''}${cfg.err === 'key' ? 'sign-in stopped working · <button class="lnk" id="inboxSet">Sign in again</button>' : esc(st) + ' · <button class="lnk" id="inboxNow">Check now</button>'} · <button class="lnk" id="inboxOut">Sign out</button></p>`;
-  return `<p class="note inb${cfg.err === 'key' || cfg.err === 'repo' ? ' bad' : ''}">Job inbox: ${esc(st)} · <button class="lnk" id="inboxNow">Check now</button> · <button class="lnk" id="inboxSet">Settings</button></p>`;
+  const st = cfg.err === 'key' ? 'the key isn\'t working' : cfg.err === 'repo' ? 'can\'t find the jobs repository' + (cfg.msg ? ' (' + cfg.msg + ')' : '') : cfg.err === 'read' ? 'GitHub won\'t let the app read your jobs (' + (cfg.msg || 'no reason given') + ')' : cfg.err === 'net' ? 'no connection' + (when ? ', last checked ' + when : '') : when ? 'checked ' + when + (cfg.found != null ? ' · ' + cfg.found + ' job file' + (cfg.found === 1 ? '' : 's') + ' in your inbox' : '') + (cfg.bad ? ' · ' + cfg.bad + ' couldn\'t be read (' + cfg.why + ')' : '') : 'not checked yet';
+  const bad = cfg.err === 'key' || cfg.err === 'repo' || cfg.err === 'read' || cfg.bad;
+  if (NATIVE) return `<p class="note inb${bad ? ' bad' : ''}">${cfg.user ? 'Signed in as ' + esc(cfg.user) + ' · ' : ''}${cfg.err === 'key' ? 'sign-in stopped working · <button class="lnk" id="inboxSet">Sign in again</button>' : esc(st) + ' · <button class="lnk" id="inboxNow">Check now</button>'} · <button class="lnk" id="inboxOut">Sign out</button></p>`;
+  return `<p class="note inb${bad ? ' bad' : ''}">Job inbox: ${esc(st)} · <button class="lnk" id="inboxNow">Check now</button> · <button class="lnk" id="inboxSet">Settings</button></p>`;
 }
 function inboxSetup() {
   const cfg = lsGet(INBOX, {repo: INBOX_REPO, key: ''});

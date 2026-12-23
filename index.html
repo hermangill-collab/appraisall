@@ -376,6 +376,7 @@ body.skfull .sk-fold{display:block;position:absolute;right:8px;bottom:8px;z-inde
 .licopy{min-width:48px;border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);touch-action:manipulation}.licopy svg{width:20px;height:20px}
 .lihint{margin:6px 2px 0}.gone{margin-top:18px;border-top:1px solid var(--line);padding-top:10px}.gone summary{font-weight:800;cursor:pointer;padding:6px 0}
 .gonerow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.gonerow small{display:block;color:var(--mut)}
+.arow{flex:1;min-width:0;text-align:left;background:none;border:0;padding:4px 0;font:inherit;color:inherit;cursor:pointer}.arow b{display:block}.arch summary{font-weight:800}
 .qt .qmic.on{background:#b0103a;color:#fff;border-color:#b0103a}.lidel.sure{background:#b0103a;color:#fff;border-color:#b0103a}
 </style>
 <style>
@@ -2214,17 +2215,29 @@ function missing(c) {
 }
 
 /* ---------- views ---------- */
+const archDay = c => Date.parse(c.d.inspDate || '') || c.created || c.updated || 0;
+function archDue(c, now) {
+  if (now - (c.updated || 0) < 3 * 864e5) return false;
+  if (c.status === 'Complete') return true;
+  const d = Date.parse(c.d.inspDate || '');
+  return d ? now - d >= 7 * 864e5 : now - (c.created || c.updated || now) >= 14 * 864e5;
+}
 async function showList() {
   cur = null; wakeOff(); document.body.classList.remove('skfull'); location.hash = ''; toast.add = null; $('#formSel').hidden = true;
   const every = (await all('insp')).sort((a, b) => b.updated - a.updated), MONTH = 30 * 864e5;
   for (const c of every) if (c.deleted && Date.now() - c.deleted > MONTH) { for (const ph of await photosOf(c.id)) await tx('photos', 'readwrite', st => st.delete(ph.id)); await tx('insp', 'readwrite', st => st.delete(c.id)); }
+  /* finished jobs move to Archived by themselves (never deleted): marked complete, or inspected 7+ days ago, and not touched for 3 days. Unarchive keeps one out for good */
+  const now = Date.now(); let auto = 0;
+  for (const c of every) if (!c.deleted && !c.archived && !c.keep && archDue(c, now)) { c.archived = now; c.autoArch = 1; c.updated = now; await tx('insp', 'readwrite', st => st.put(c)); auto++; }
   list = every.filter(c => !c.deleted); const gone = every.filter(c => c.deleted && Date.now() - c.deleted <= MONTH);
+  const act = list.filter(c => !c.archived), arch = list.filter(c => c.archived).sort((a, b) => archDay(b) - archDay(a));
   $('#home').hidden = true; $('#tabs').hidden = true; $('#foot').hidden = true;
   $('#hsub').textContent = ''; $('#brand').hidden = false;
   $('#view').innerHTML = `<button class="big" id="new">+ New inspection</button><button class="pastej" id="pasteJob">Paste a job from Claude</button>` + inboxBar() + (list.length || lastBk() || BKN ? backupBar(list) : `<div class="bk"><div><b>Moving from another phone?</b><small>Restore a backup file to bring your inspections over.</small></div><div class="bkb"><label>Restore<input type="file" accept=".zip,.json,application/zip,application/json" id="bkFile"></label></div></div>`) +
-    (list.length ? list.map(c => `<div class="lirow"><button class="li" data-id="${esc(c.id)}"><div><b>${esc(c.d.address || 'No address yet')}</b><small>${esc([c.d.city, c.d.inspDate, c.d.form, c.d.jobId ? 'from Claude' : ''].filter(Boolean).join(' · '))}</small></div><span class="pill ${c.status === 'Complete' ? 'done' : ''}">${esc(c.status)}</span></button><button class="licopy" data-copy="${esc(c.id)}" aria-label="New job from ${esc(c.d.address || 'this inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button class="lidel" data-del="${esc(c.id)}" aria-label="Delete ${esc(c.d.address || 'inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join('')
-      : `<div class="empty">No inspections yet. Everything you enter stays on this phone, even with no signal, until you send it.</div>`) +
-    (list.length ? '<p class="note lihint">Tip: the copy button starts a new job with the site, project, exterior and heating answers from that one: handy for another unit in the same building or a house in the same tract.</p>' : '') +
+    (act.length ? act.map(c => `<div class="lirow"><button class="li" data-id="${esc(c.id)}"><div><b>${esc(c.d.address || 'No address yet')}</b><small>${esc([c.d.city, c.d.inspDate, c.d.form, c.d.jobId ? 'from Claude' : ''].filter(Boolean).join(' · '))}</small></div><span class="pill ${c.status === 'Complete' ? 'done' : ''}">${esc(c.status)}</span></button><button class="licopy" data-copy="${esc(c.id)}" aria-label="New job from ${esc(c.d.address || 'this inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button><button class="lidel" data-del="${esc(c.id)}" aria-label="Delete ${esc(c.d.address || 'inspection')}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join('')
+      : `<div class="empty">${arch.length ? 'No open inspections. Finished ones are under Archived below.' : 'No inspections yet. Everything you enter stays on this phone, even with no signal, until you send it.'}</div>`) +
+    (act.length ? '<p class="note lihint">Tip: the copy button starts a new job with the site, project, exterior and heating answers from that one: handy for another unit in the same building or a house in the same tract.</p>' : '') +
+    (arch.length ? `<details class="gone arch"${showList.openArch ? ' open' : ''}><summary>Archived (${arch.length})</summary><p class="note">Finished jobs, kept on this phone and in your backup. Nothing here is deleted. Open one to look at it, or Unarchive to put it back in your list.</p>${arch.map(c => `<div class="gonerow"><button class="arow" data-open="${esc(c.id)}"><b>${esc(c.d.address || 'No address yet')}</b><small>${esc([c.d.city, c.d.inspDate, c.d.form, c.status === 'Complete' ? 'Complete' : ''].filter(Boolean).join(' · '))}</small></button><button class="chip" data-unarch="${esc(c.id)}">Unarchive</button></div>`).join('')}</details>` : '') +
     (gone.length ? `<details class="gone"><summary>Recently deleted (${gone.length})</summary><p class="note">Kept for 30 days, then removed for good.</p>${gone.map(c => `<div class="gonerow"><div><b>${esc(c.d.address || 'No address yet')}</b><small>Deleted ${esc(new Date(c.deleted).toLocaleDateString([], {month: 'short', day: 'numeric'}))}</small></div><button class="chip" data-undel="${esc(c.id)}">Restore</button></div>`).join('')}</details>` : '');
   bkBind();
   const ibs = $('#inboxSet'); if (ibs) ibs.onclick = () => NATIVE ? native({type: 'signIn'}) : inboxSetup();
@@ -2241,6 +2254,10 @@ async function showList() {
     const c = every.find(x => x.id === b.dataset.del); if (!c) return; c.deleted = Date.now();
     await tx('insp', 'readwrite', st => st.put(c)); showList(); toast('Moved to Recently deleted (bottom of the list)');
   };
+  for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => openInsp(b.dataset.open);
+  for (const b of document.querySelectorAll('[data-unarch]')) b.onclick = async () => { const c = every.find(x => x.id === b.dataset.unarch); if (!c) return; delete c.archived; delete c.autoArch; c.keep = 1; c.updated = Date.now(); await tx('insp', 'readwrite', st => st.put(c)); showList.openArch = true; await showList(); showList.openArch = false; toast('Back in your list: ' + (c.d.address || 'inspection')); };
+  const ad = $('.arch'); if (ad) ad.ontoggle = () => { showList.openArch = ad.open; };
+  if (auto) toast('Archived ' + auto + ' finished inspection' + (auto > 1 ? 's' : '') + '. They\'re under Archived at the bottom of the list');
   for (const b of document.querySelectorAll('[data-undel]')) b.onclick = async () => { const c = every.find(x => x.id === b.dataset.undel); if (!c) return; delete c.deleted; c.undel = Date.now(); await tx('insp', 'readwrite', st => st.put(c)); showList(); toast('Restored'); };
   for (const b of document.querySelectorAll('[data-copy]')) b.onclick = async () => { const src = every.find(x => x.id === b.dataset.copy); if (!src) return; cur = copyJob(src); await tx('insp', 'readwrite', st => st.put(cur)); list = [cur, ...list]; openInsp(cur.id); toast('New job from ' + (src.d.address || 'that inspection') + ': site, project, exterior and heating copied. Enter the address'); };
 }
@@ -2352,6 +2369,7 @@ function finishView() {
     <p class="note">Sends one file with your answers and photos. Save it to Google Drive or email it to yourself, then tell Claude: "AppraisALL inspection ready for ${esc(cur.d.address || 'this address')}".</p>
     <button class="big ghost" id="copy">Copy summary</button>
     <button class="big ghost" id="markDone">${cur.status === 'Complete' ? 'Reopen inspection' : 'Mark complete'}</button>
+    <button class="big ghost" id="archIt">${cur.archived ? 'Unarchive (back to my list)' : 'Archive inspection'}</button>
     <button class="big ghost" id="del" style="color:#b0103a">Delete inspection</button>`;
 }
 /* ---------- Switch form: answers carry over between UAD 3.6 and the legacy forms (only into empty boxes; the old answers stay, so switching back loses nothing) ---------- */
@@ -2705,6 +2723,10 @@ function bind() {
   const s = $('#send'); if (s) s.onclick = sendPkg;
   const c = $('#copy'); if (c) c.onclick = async () => { try { await navigator.clipboard.writeText(summary()); toast('Summary copied'); } catch (e) { toast('Copy not allowed here'); } };
   const md = $('#markDone'); if (md) md.onclick = () => { cur.status = cur.status === 'Complete' ? 'In progress' : 'Complete'; save(); render(); };
+  const ar = $('#archIt'); if (ar) ar.onclick = async () => {
+    if (cur.archived) { delete cur.archived; delete cur.autoArch; cur.keep = 1; save(); render(); return toast('Back in your list'); }
+    cur.archived = Date.now(); delete cur.keep; cur.updated = Date.now(); const a = cur.d.address; await tx('insp', 'readwrite', st => st.put(cur)); if (BKN) icloudSoon(20000); await showList(); toast('Archived ' + (a || 'inspection') + '. It\'s under Archived at the bottom of the list');
+  };
   const dl = $('#del'); if (dl) dl.onclick = async () => {
     if (dl.dataset.sure !== '1') { dl.dataset.sure = '1'; dl.textContent = 'Tap again to delete for good'; return; }
     cur.deleted = Date.now(); await tx('insp', 'readwrite', st => st.put(cur)); showList(); toast('Moved to Recently deleted (bottom of the list)');
